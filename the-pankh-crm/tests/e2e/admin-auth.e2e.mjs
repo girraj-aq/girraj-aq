@@ -10,65 +10,22 @@
  * removes them afterwards. NEVER run against the production project.
  */
 import assert from "node:assert/strict";
-import { createHmac, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "playwright";
+import {
+  admin,
+  APP_URL,
+  createRunner,
+  createUser,
+  login as loginAs,
+  PUBLISHABLE_KEY,
+  SUPABASE_URL,
+  totp,
+  waitForNextTotpStep,
+} from "./helpers.mjs";
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const SECRET_KEY = process.env.SUPABASE_SECRET_KEY;
-const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
-
-if (!SUPABASE_URL || !PUBLISHABLE_KEY || !SECRET_KEY) {
-  console.error("Missing Supabase environment variables (see .env.example).");
-  process.exit(1);
-}
-if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(SUPABASE_URL)) {
-  console.error("Refusing to run: the e2e test only runs against a local Supabase stack.");
-  process.exit(1);
-}
-
-// ---------------------------------------------------------------------------
-// helpers
-// ---------------------------------------------------------------------------
-function base32Decode(input) {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  let bits = "";
-  for (const ch of input.replace(/=+$/, "").toUpperCase()) {
-    bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
-  }
-  const bytes = [];
-  for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
-  return Buffer.from(bytes);
-}
-
-function totp(secret, step = Math.floor(Date.now() / 1000 / 30)) {
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(step));
-  const hmac = createHmac("sha1", base32Decode(secret)).update(counter).digest();
-  const offset = hmac[hmac.length - 1] & 0xf;
-  const code = (hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000;
-  return code.toString().padStart(6, "0");
-}
-
-async function waitForNextTotpStep() {
-  const msLeft = 30_000 - (Date.now() % 30_000);
-  await new Promise((r) => setTimeout(r, msLeft + 500));
-}
-
-const results = [];
-async function step(name, fn) {
-  try {
-    await fn();
-    results.push({ name, ok: true });
-    console.log(`  ✓ ${name}`);
-  } catch (error) {
-    results.push({ name, ok: false });
-    console.log(`  ✗ ${name}\n    ${error.message.split("\n").join("\n    ")}`);
-  }
-}
-
-const admin = createClient(SUPABASE_URL, SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+const { step, finish } = createRunner();
 const run = randomUUID().slice(0, 8);
 const password = `E2e-${randomUUID()}-Aa1`;
 const users = {
@@ -77,26 +34,13 @@ const users = {
   outsider: { email: `e2e-outsider-${run}@example.test`, name: "E2E Outsider", role: null },
 };
 
-async function login(page, email, pass = password) {
-  await page.goto(`${APP_URL}/admin/login`);
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(pass);
-  await page.getByRole("button", { name: "Sign in" }).click();
-}
+const login = (page, email, pass = password) => loginAs(page, email, pass);
 
 // ---------------------------------------------------------------------------
 // setup
 // ---------------------------------------------------------------------------
 for (const u of Object.values(users)) {
-  const { data, error } = await admin.auth.admin.createUser({ email: u.email, password, email_confirm: true });
-  if (error) throw error;
-  u.id = data.user.id;
-  if (u.role) {
-    const { error: insertError } = await admin
-      .from("admin_users")
-      .insert({ id: u.id, email: u.email, full_name: u.name, role: u.role });
-    if (insertError) throw insertError;
-  }
+  u.id = await createUser({ email: u.email, password, name: u.name, role: u.role });
 }
 
 const browser = await chromium.launch();
@@ -226,6 +170,4 @@ try {
   }
 }
 
-const failed = results.filter((r) => !r.ok).length;
-console.log(`\n${results.length - failed} passed, ${failed} failed`);
-process.exit(failed ? 1 : 0);
+finish();

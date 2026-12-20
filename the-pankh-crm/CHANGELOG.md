@@ -2,6 +2,19 @@
 
 All notable changes to The Pankh CRM. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.2.0] — 2026-12-20 — Phase 2: Customer portal
+
+### Added
+- Customer welcome page and mobile-first check-in: mobile number, new-customer details, family members and preferences with consent, returning-customer party size, and a thank-you page with the visit number.
+- Staff Visits page: pending check-ins and today's visits, with confirm, correct and cancel actions (reasons recorded in the audit log); refreshes every 30 seconds.
+- Migration `20261220000003_customer_portal.sql`: `customers.consent_at`, `visits.is_first_visit` decided at check-in, database rate limiting, transactional and idempotent `portal_check_in()`, staff visit functions, and reasons in the audit log.
+- Rate limiting and a honeypot on public forms.
+- Shared Zod schemas for customer and visit forms; India time-zone helpers.
+- Tests: 25 new unit tests, 20 new database tests, an 11-step customer check-in browser test; shared test helpers.
+
+### Changed
+- Form fields show inline errors and hints; the admin navigation gains "Visits".
+
 ## [0.1.0] — 2026-12-20 — Phase 1: Project foundation
 
 ### Added

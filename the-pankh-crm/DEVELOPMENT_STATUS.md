@@ -5,11 +5,67 @@ _Last updated: 2026-12-20_
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Project foundation: Next.js, TypeScript, Tailwind, Supabase, migrations, admin auth, Owner/Manager permissions | ✅ Complete |
-| 2 | Customer portal: welcome, mobile entry, registration, family details, existing-customer flow, visit creation | ⏳ Next |
-| 3 | Reward system: offers management, reward selection, status, redemption, duplicate prevention | Not started |
+| 2 | Customer portal: welcome, mobile entry, registration, family details, existing-customer flow, visit creation, staff visit confirmation | ✅ Complete |
+| 3 | Reward system: offers management, reward selection, status, redemption, duplicate prevention | ⏳ Next |
 | 4 | Feedback and complaints: first-visit feedback, complaints, follow-ups, improvement history | Not started |
 | 5 | Admin dashboard: stats, customers, visit history, offers, complaints, calendar, reports, export, admin users, settings | Not started |
 | 6 | Testing and launch: full test pass, security, mobile, backups, deployment, QR code | Not started |
+
+---
+
+## Phase 2: Customer portal ✅
+
+### Features completed
+- **Welcome page** (`/`) with a "Check in" button. The restaurant QR code will point here.
+- **Check-in** (`/check-in`), mobile-first:
+  1. **Mobile number:** accepts `98765 43210`, `+91…` and `0…` formats.
+  2. **New customer, step 1:** full name, guests today, family member count, optional birthday and anniversary.
+  3. **New customer, step 2 (optional):** family members (name, relation, birthday; up to 20), dining preference, seating preference, favourite food, plus a consent checkbox.
+  4. **Returning customer:** "Welcome back!" plus today's party size only. No personal details are shown, and the profile cannot be changed from the portal.
+- **Thank-you page** shows the visit number to show staff.
+- **Staff Visits page** (`/admin/visits`): check-ins waiting for confirmation, plus today's visits. Staff can **confirm** (optionally correcting the party size and adding a note), **correct** (party size or time, with a reason) or **cancel** (with a reason). The page refreshes every 30 seconds. Viewing needs `visits.view`; changing needs `visits.confirm`.
+
+### How the plan's rules are met
+| Rule | How |
+|---|---|
+| Every visit gets a unique Visit ID | `visits.id` (UUID) plus the human-friendly `visit_ref` shown to customer and staff |
+| A returning customer is not registered again | Check-in looks the number up; an existing customer only gets a new visit |
+| Mobile number must be unique | Database unique constraint; check-ins for the same number are serialised with a transaction lock |
+| Visit creation in a transaction | `portal_check_in()`: profile + family + preferences + visit are created together or not at all |
+| Prevent duplicate visit submissions | One submission key per check-in (double taps and retries return the same visit); one pending visit per customer; submit buttons disable while sending |
+| Staff confirm, cancel or correct with an audit record | `admin_confirm_visit`, `admin_cancel_visit`, `admin_correct_visit`: each change is in `audit_logs` with the staff member and reason |
+| Mobile number is not authentication | The portal never shows customer data; every visit must be confirmed by staff |
+| Rate limiting on public forms | Lookups: 30 per 10 minutes per address. Check-ins: 10 per 10 minutes per address and 5 per hour per mobile number. Stored as one-way hashes, never raw IPs or numbers. |
+| Bot protection | Hidden honeypot field |
+| Validate all requests | The same Zod schemas run in the browser (instant feedback) and on the server (enforced) |
+
+### Database changes (migration `20261220000003_customer_portal.sql`)
+- `customers.consent_at`: when the customer agreed to their details being stored.
+- `visits.is_first_visit` is now set at check-in: it means "no earlier *confirmed* visit". A cancelled first attempt no longer counts.
+- `app_private.rate_limits` and `portal_rate_limit()`.
+- `portal_check_in()`: callable only with the server's secret key.
+- `admin_confirm_visit()`, `admin_cancel_visit()`, `admin_correct_visit()`: callable by signed-in users, but they check for an active admin (with MFA when enrolled).
+- The audit trigger now stores the staff member's reason in `metadata.reason`.
+- A pending visit that staff never confirmed expires after 6 hours, at the customer's next check-in.
+
+### Tests executed
+| Suite | Result |
+|---|---|
+| Unit tests (now including customer validation, visit forms, IST time helpers) | 38 / 38 passed |
+| Database tests: Phase 1 suite + new check-in suite (registration, idempotency, pending rule, profile protection, consent, input checks, who may call, rate limits, confirm/cancel/correct, audit reasons) | 67 / 67 passed on PostgreSQL 16 **and** Supabase PostgreSQL 17 |
+| Browser test: customer check-in (11 steps, Android phone + staff desktop) | 11 / 11 passed |
+| Browser test: admin auth (Phase 1, re-run) | 10 / 10 passed |
+| Build, typecheck, lint | ✅ clean |
+| Visual check on Pixel 7: welcome, check-in steps, thank-you; staff Visits page on desktop | ✅ |
+
+### Decisions and known limits
+- **Visit date is automatic on the portal and editable by staff** (Correct visit). Letting customers set the date would let them back-date visits for rewards.
+- **Returning customers cannot update their profile from the portal.** Anyone who knows a number could otherwise change it. Staff will edit profiles in the Customer Management page (Phase 5).
+- **Revealing "registered or not":** entering a number shows "Welcome back" for registered numbers. No name or data is shown, and lookups are rate-limited.
+- **Client IP for rate limiting** is read from `x-forwarded-for` / `x-real-ip`. On Vercel and similar hosts the platform sets these. On a self-managed server, make sure the reverse proxy overwrites (not appends) that header. The per-mobile limit does not depend on it.
+- `visit_number` counts check-ins (including cancelled ones). "First visit" is decided separately, from confirmed visits.
+- The form option lists (relations, dining, seating, food categories) are in `lib/constants/customer.ts` and can be changed on request.
+- Reward selection (Phase 3), feedback and complaint follow-up (Phase 4) will be added between the details step and the thank-you page.
 
 ---
 

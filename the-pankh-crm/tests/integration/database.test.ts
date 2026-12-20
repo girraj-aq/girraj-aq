@@ -8,16 +8,15 @@
  * otherwise. Never point it at the production database.
  */
 import { randomUUID } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ADMIN_URL, createTestDatabase, errorCode, type TestDatabase, type Who } from "./helpers";
 
-const ADMIN_URL = process.env.TEST_DATABASE_URL;
-const ROOT = join(__dirname, "..", "..");
-const dbName = `pankh_test_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+let t: TestDatabase;
+let db: TestDatabase["db"];
+const as: TestDatabase["as"] = (who, fn) => t.as(who, fn);
+const asCommitted: TestDatabase["asCommitted"] = (who, fn) => t.asCommitted(who, fn);
+const failsWith: TestDatabase["failsWith"] = (sql, params) => t.failsWith(sql, params);
 
-let db: Client;
 const ids = {
   owner: randomUUID(),
   manager: randomUUID(),
@@ -25,59 +24,6 @@ const ids = {
   mfaManager: randomUUID(),
   stranger: randomUUID(),
 };
-
-type Who = { role: "anon" | "authenticated" | "service_role"; sub?: string; aal?: "aal1" | "aal2" };
-
-/** Runs `fn` as the given API role inside a transaction that is rolled back. */
-async function as<T>(who: Who, fn: (c: Client) => Promise<T>): Promise<T> {
-  await db.query("begin");
-  try {
-    await db.query(`set local role ${who.role}`);
-    const claims = who.sub ? { sub: who.sub, role: who.role, aal: who.aal ?? "aal1" } : { role: who.role };
-    await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
-    return await fn(db);
-  } finally {
-    await db.query("rollback");
-  }
-}
-
-/** Same as `as` but keeps the changes. */
-async function asCommitted<T>(who: Who, fn: (c: Client) => Promise<T>): Promise<T> {
-  await db.query("begin");
-  try {
-    await db.query(`set local role ${who.role}`);
-    const claims = who.sub ? { sub: who.sub, role: who.role, aal: who.aal ?? "aal1" } : { role: who.role };
-    await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
-    const result = await fn(db);
-    await db.query("commit");
-    return result;
-  } catch (e) {
-    await db.query("rollback");
-    throw e;
-  }
-}
-
-/** Runs a statement as superuser in a savepoint and returns the SQLSTATE it fails with. */
-async function failsWith(sql: string, params: unknown[] = []): Promise<string | undefined> {
-  await db.query("begin");
-  try {
-    await db.query(sql, params);
-    return undefined;
-  } catch (e) {
-    return (e as { code?: string }).code;
-  } finally {
-    await db.query("rollback");
-  }
-}
-
-async function errorCode(p: Promise<unknown>): Promise<string | undefined> {
-  try {
-    await p;
-    return undefined;
-  } catch (e) {
-    return (e as { code?: string }).code;
-  }
-}
 
 const manager: Who = { role: "authenticated", sub: ids.manager };
 const owner: Who = { role: "authenticated", sub: ids.owner };
@@ -89,23 +35,8 @@ describe.skipIf(!ADMIN_URL)("database: schema, RLS and permissions", () => {
   let offerId: string;
 
   beforeAll(async () => {
-    const admin = new Client({ connectionString: ADMIN_URL });
-    await admin.connect();
-    await admin.query(`create database ${dbName}`);
-    await admin.end();
-
-    const url = new URL(ADMIN_URL!);
-    url.pathname = `/${dbName}`;
-    db = new Client({ connectionString: url.toString() });
-    await db.connect();
-
-    await db.query(readFileSync(join(ROOT, "tests/integration/supabase-auth-stub.sql"), "utf8"));
-    const migrationsDir = join(ROOT, "supabase/migrations");
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await db.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-    await db.query(readFileSync(join(ROOT, "supabase/seed.sql"), "utf8"));
-
+    t = await createTestDatabase();
+    db = t.db;
     // Fixtures (as superuser, bypassing RLS).
     for (const [key, id] of Object.entries(ids)) {
       await db.query("insert into auth.users (id, email) values ($1, $2)", [id, `${key.toLowerCase()}@test.local`]);
@@ -140,12 +71,7 @@ describe.skipIf(!ADMIN_URL)("database: schema, RLS and permissions", () => {
   });
 
   afterAll(async () => {
-    await db?.end();
-    if (!ADMIN_URL) return;
-    const admin = new Client({ connectionString: ADMIN_URL });
-    await admin.connect();
-    await admin.query(`drop database if exists ${dbName} with (force)`);
-    await admin.end();
+    await t?.drop();
   });
 
   describe("schema", () => {
@@ -177,9 +103,8 @@ describe.skipIf(!ADMIN_URL)("database: schema, RLS and permissions", () => {
     });
 
     it("generates unique visit and customer references", async () => {
-      const { rows } = await db.query("select visit_ref, is_first_visit from public.visits where id = $1", [visitId]);
+      const { rows } = await db.query("select visit_ref from public.visits where id = $1", [visitId]);
       expect(Number(rows[0].visit_ref)).toBeGreaterThan(0);
-      expect(rows[0].is_first_visit).toBe(true);
     });
   });
 

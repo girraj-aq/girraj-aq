@@ -12,7 +12,9 @@
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
     "test:watch": "vitest",
-    "test:e2e": "node --env-file-if-exists=.env.local tests/e2e/admin-auth.e2e.mjs"
+    "test:e2e": "npm run test:e2e:auth && npm run test:e2e:checkin",
+    "test:e2e:auth": "node --env-file-if-exists=.env.local tests/e2e/admin-auth.e2e.mjs",
+    "test:e2e:checkin": "node --env-file-if-exists=.env.local tests/e2e/customer-checkin.e2e.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

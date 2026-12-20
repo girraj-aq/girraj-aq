@@ -12,7 +12,7 @@ Customer loyalty and feedback management system for **The Pankh Restaurant & Caf
 | Validation | Zod |
 | Tests | Vitest (unit + database integration), Playwright (end-to-end) |
 
-Current status: **Phase 1 (Project foundation) is complete.** See [WORK_SUMMARY.md](WORK_SUMMARY.md) for a plain-language summary, [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for the detailed self-check, and [CHANGELOG.md](CHANGELOG.md).
+Current status: **Phases 1 (foundation) and 2 (customer portal) are complete.** See [WORK_SUMMARY.md](WORK_SUMMARY.md) for a plain-language summary, [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for the detailed self-check, and [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -20,21 +20,28 @@ Current status: **Phase 1 (Project foundation) is complete.** See [WORK_SUMMARY.
 
 ```
 app/
-  (customer)/              public customer portal (QR flow, from Phase 2)
+  (customer)/              public customer portal
+    page.tsx               welcome page (QR code target)
+    check-in/              check-in flow + its server actions
+    thank-you/             visit number for staff
   admin/
     login/                 staff sign in
     mfa/                   second sign-in step for admins with an authenticator app
     (protected)/           everything here requires an active admin
       page.tsx             dashboard
+      visits/              confirm / correct / cancel check-ins
       security/            turn on two-step verification
 components/
-  admin/  forms/  shared/  (customer/ and rewards/ are added in later phases)
+  admin/  customer/  forms/  shared/  (rewards/ is added in Phase 3)
 lib/
   env.ts                   validated environment variables
   supabase/                server client (session), admin client (secret key), proxy helper
   auth/                    session resolution, requireAdmin/requirePermission, server actions
   permissions/             Owner / Manager permission matrix
-  validation/              Zod schemas
+  validation/              Zod schemas (auth, customer, visit)
+  services/                server-only business logic: check-in, rate limiting
+  constants/               form option lists
+  format.ts                India time-zone display helpers
 types/                     database row types
 proxy.ts                   refreshes the session and guards /admin/* (Next.js 16 "proxy", formerly middleware)
 supabase/
@@ -44,7 +51,7 @@ supabase/
 tests/
   unit/                    permissions, validation, env
   integration/             migrations + constraints + RLS on a throw-away PostgreSQL database
-  e2e/                     browser test of login, MFA and data protection against local Supabase
+  e2e/                     browser tests (admin auth, customer check-in) against local Supabase
 ```
 
 ---
@@ -100,7 +107,7 @@ npm run dev           # http://localhost:3000  (admin: /admin)
 | `npm test` | Unit tests (+ database tests if `TEST_DATABASE_URL` is set) |
 | `npm run test:unit` | Unit tests only |
 | `npm run test:integration` | Applies the migrations to a fresh, temporary database on `TEST_DATABASE_URL` and checks constraints, RLS, roles, MFA and audit. Skipped without that variable. |
-| `npm run test:e2e` | Browser test against the running app (`npm run build && npm start`) and **local** Supabase. Refuses to run against a remote project. |
+| `npm run test:e2e` | Both browser tests against the running app (`npm run build && npm start`) and **local** Supabase. Refuses to run against a remote project. `test:e2e:auth` / `test:e2e:checkin` run one. |
 
 Example for the database tests with the local Supabase Postgres server:
 ```bash
@@ -112,7 +119,9 @@ TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54322/postgres npm run 
 
 ## Security model
 
-- **No database access from the browser.** The `anon` role has no privileges on any table, and no RLS policy targets it. Customer-facing forms (Phase 2+) are handled by validated server code.
+- **No database access from the browser.** The `anon` role has no privileges on any table, and no RLS policy targets it. Customer check-ins go through server actions that validate input, apply rate limits, and call a single transactional database function (`portal_check_in`) that only the server's secret key may run.
+- **A mobile number is not a login.** The portal never shows a customer's details, never lets anyone edit a profile, and every visit stays *pending* until staff confirm it.
+- **Rate limits** on public forms are stored in the database (they work across server instances). Client addresses and numbers are stored only as keyed one-way hashes. The client address comes from `x-forwarded-for` / `x-real-ip`; on a self-managed server, configure the reverse proxy to overwrite that header.
 - **Row Level Security on all 11 tables.** Policies call `app_private.is_admin()` / `is_owner()`, which only return true for an *active* admin.
 - **Owner vs Manager** is enforced twice: in the app (`lib/permissions`) and in the database (RLS). A Manager cannot create offers, create or promote admins, delete customers or read the audit log, even by calling the API directly.
 - **Workflow tables** (visits, rewards, feedback, complaints, follow-ups) are read-only to admins at the table level. Confirming visits, redeeming rewards and updating complaints will go through audited, transaction-safe database functions in Phases 2–4. That way a reward can never be marked redeemed by editing a row.

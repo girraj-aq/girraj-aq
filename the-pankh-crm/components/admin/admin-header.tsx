@@ -8,6 +8,7 @@ type NavItem = { href: string; label: string; permission?: Permission };
 // Only pages that exist are listed. Later phases add their pages here.
 const NAV_ITEMS: NavItem[] = [
   { href: "/admin", label: "Dashboard", permission: "dashboard.view" },
+  { href: "/admin/visits", label: "Visits", permission: "visits.view" },
   { href: "/admin/security", label: "Account security" },
 ];
 

@@ -1,7 +1,7 @@
 # The Pankh CRM: Work Summary
 
 _What has been built so far, how it was checked, and what comes next._
-_Date: 20 December 2026 · Version 0.1.0 · Phase 1 of 6 complete_
+_Date: 20 December 2026 · Version 0.2.0 · Phases 1 and 2 of 6 complete_
 
 ---
 
@@ -10,22 +10,64 @@ _Date: 20 December 2026 · Version 0.1.0 · Phase 1 of 6 complete_
 | Phase | What it covers | Status |
 |---|---|---|
 | **1. Project foundation** | Project setup, database, security, admin login, Owner/Manager roles | ✅ **Complete and tested** |
-| 2. Customer portal | QR welcome page, mobile number entry, registration, family details, returning-customer flow, visit creation | Next |
-| 3. Reward system | Offers management, reward selection, redemption, duplicate prevention | Not started |
+| **2. Customer portal** | QR welcome page, mobile number entry, registration, family details, returning-customer flow, visit creation, staff confirmation | ✅ **Complete and tested** |
+| 3. Reward system | Offers management, reward selection, redemption, duplicate prevention | Next |
 | 4. Feedback & complaints | First-visit feedback, complaints, follow-ups on later visits | Not started |
 | 5. Admin dashboard | Statistics, customer database, visit history, birthday calendar, reports, CSV/Excel export, admin users, settings | Not started |
 | 6. Testing & launch | Full testing, backups, production deployment, QR code | Not started |
 
-The master plan says to build one phase at a time and test each phase before starting the next. That is why only Phase 1 is done.
+The master plan says to build one phase at a time and test each phase before starting the next. That is why Phases 3–6 are not built yet.
 
 ---
 
-## 2. What was built in Phase 1
+## 2. What was built in Phase 2: Customer portal
 
-### 2.1 The application
+### 2.1 What the customer sees (on their phone, after scanning the QR code)
+1. **Welcome page:** The Pankh brand and a **Check in** button.
+2. **Mobile number:** typed in any common format (`98765 43210`, `+91 98765 43210`, `098765…`).
+3. **New customer**, 2 short steps:
+   - *Step 1:* full name, guests today, number of family members, and (optional) birthday and anniversary.
+   - *Step 2 (all optional):* family members (name, relation, birthday), dining preference, seating preference and favourite food. Then they tick the consent box: "I agree that The Pankh may store these details…".
+4. **Returning customer:** "Welcome back!" and only *"How many guests today?"*. They don't fill the registration form again.
+5. **Thank-you page:** a large **visit number** to show the staff.
+
+### 2.2 What the staff see (Admin → **Visits**)
+- A list of check-ins **waiting for confirmation**: customer name, mobile, guests, time, and a "First visit" or "Check-in #n" badge.
+- **Confirm visit:** the guest count can be corrected and a note (e.g. "Table 7") added.
+- **Correct visit:** change the guest count or the time; a reason is required.
+- **Cancel visit:** a reason is required (e.g. "Customer not present").
+- Today's confirmed and cancelled visits, with who confirmed them.
+- The page refreshes itself every 30 seconds.
+
+Every confirm, correction and cancellation is saved in the audit log with the staff member's name and reason.
+
+### 2.3 Protection built in
+| Risk | Protection |
+|---|---|
+| Someone types another person's number | They see only "Welcome back". **No name or details are ever shown**, and they **cannot change** that customer's profile. The visit still needs staff confirmation. |
+| Same mobile registered twice | Impossible: the database allows one customer per number, and check-ins for the same number are handled one at a time. |
+| Customer taps "Check in" twice, or the network retries | The same visit is returned; no duplicate is created. A customer can have only one visit waiting at a time. |
+| Customer back-dates a visit | The visit time is set automatically; only staff can correct it. |
+| Bots or someone guessing numbers | Rate limits (30 number lookups per 10 minutes per device or network; 10 check-ins per 10 minutes, and 5 per hour per mobile number) plus a hidden bot trap. |
+| Half-saved data | Profile, family, preferences and visit are saved together in one database transaction: all or nothing. |
+| Privacy | Consent is recorded with a date. Rate-limit records store only scrambled (hashed) values, never raw numbers or IP addresses. |
+
+### 2.4 Phase 2 tests
+| Test | Result |
+|---|---|
+| Unit tests (mobile formats, names including Hindi, dates, party size, family, consent, staff forms, India time) | **38 / 38 passed** (all phases) |
+| Database tests (registration, duplicates, pending rule, profile protection, consent, who may call, rate limits, confirm / correct / cancel, audit reasons) | **67 / 67 passed** on PostgreSQL 16 and Supabase PostgreSQL 17 (all phases) |
+| Browser test on an Android phone + staff desktop (11 steps): welcome → new registration → database check → repeat check-in shows no details and no duplicate → staff confirm → returning check-in → staff cancel → Visits page blocked when signed out → rate limit triggers | **11 / 11 passed** |
+| Phase 1 browser test re-run | **10 / 10 passed** |
+
+---
+
+## 3. What was built in Phase 1
+
+### 3.1 The application
 - A **Next.js 16** project (App Router) using **TypeScript** and **Tailwind CSS**, connected to **Supabase**.
 - **Brand design:** ivory background, warm beige, olive green, dark charcoal and subtle gold. Headings use the elegant Cormorant Garamond font and body text uses Inter. Every page is mobile-first.
-- **Customer welcome page** (`/`): a simple branded page. The real check-in flow is built in Phase 2.
+- **Customer welcome page** (`/`): a branded page (extended into the full check-in in Phase 2).
 - **Admin area** (`/admin`):
   - **Staff sign in:** email and password.
   - **Two-step verification:** admins can link an authenticator app (Google or Microsoft Authenticator). After that, every sign-in also asks for the 6-digit code.
@@ -33,7 +75,7 @@ The master plan says to build one phase at a time and test each phase before sta
   - **Account security page:** for turning on two-step verification.
   - **Sign out.**
 
-### 2.2 Owner and Manager roles
+### 3.2 Owner and Manager roles
 
 | Action | Owner | Manager |
 |---|:-:|:-:|
@@ -53,7 +95,7 @@ The master plan says to build one phase at a time and test each phase before sta
 
 These rules are enforced **twice**: once in the application, and again inside the database. Even if someone bypassed the website and called the database directly, a Manager still could not create an Owner, change offers or read the audit log.
 
-### 2.3 The database (Supabase PostgreSQL)
+### 3.3 The database (Supabase PostgreSQL)
 All **11 tables** from the plan were created:
 
 | Table | Stores |
@@ -91,12 +133,12 @@ All **11 tables** from the plan were created:
 
 > ⚠️ Their minimum bill, validity and terms are starting values. The Owner should review them before launch.
 
-### 2.4 Security
+### 3.4 Security
 | Requirement from the plan | What was done |
 |---|---|
 | No public access to customer data | The public website key has **zero** access to every table. This was tested by calling the database API directly: every request was refused. |
 | Row Level Security | Turned on for all 11 tables. |
-| Role-based access on server and database | Checked in the app and again in the database (see 2.2). |
+| Role-based access on server and database | Checked in the app and again in the database (see 3.2). |
 | Protect all admin routes | Every `/admin` page checks the sign-in before loading. Signed-out visitors are sent to the login page. |
 | Validate all server requests | Every form is checked with Zod on the server. |
 | Secure admin sessions | Login cookies are HTTP-only, so page scripts cannot steal them. They are sent only over HTTPS in production, and admin pages are never cached. |
@@ -108,7 +150,7 @@ All **11 tables** from the plan were created:
 
 ---
 
-## 3. How it was tested
+## 4. How Phase 1 was tested
 
 | Test | What it checks | Result |
 |---|---|---|
@@ -124,7 +166,7 @@ Supabase's login cookies are readable by page JavaScript by default. That is a r
 
 ---
 
-## 4. Requirements checklist (Phase 1)
+## 5. Requirements checklist (Phases 1–2)
 
 ✅ = done and tested · ⏳ = planned for a later phase · ⚠️ = needs the owner's action
 
@@ -137,9 +179,14 @@ Supabase's login cookies are readable by page JavaScript by default. That is a r
 - ✅ Secrets in environment variables only, `.env.example` provided
 - ✅ README, DEVELOPMENT_STATUS.md, CHANGELOG.md
 - ✅ Mobile-first premium design in the brand palette
-- ⏳ Customer portal pages: Phase 2
-- ⏳ Database transactions for visit creation and reward selection: Phases 2–3
-- ⏳ Rate limiting on public forms: Phase 2 (no public forms exist yet)
+- ✅ Customer portal: welcome, mobile entry, registration, family details, returning-customer visit, thank-you
+- ✅ Unique Visit ID; returning customers are never registered twice
+- ✅ Visit creation in a database transaction; duplicate submissions prevented
+- ✅ Staff confirm, cancel and correct visits, with audit records
+- ✅ Rate limiting on public forms
+- ✅ Mobile number never exposes customer information
+- ⏳ Reward selection and redemption (with its transaction): Phase 3
+- ⏳ First-visit feedback, complaints and follow-ups: Phase 4
 - ⏳ Dashboard statistics, reports, CSV/Excel export, calendar: Phase 5
 - ⏳ Backups, deployment, QR code: Phase 6
 - ⚠️ **Restaurant logo:** please send the logo file. A text logo is used for now.
@@ -147,21 +194,23 @@ Supabase's login cookies are readable by page JavaScript by default. That is a r
 
 ---
 
-## 5. Files created
+## 6. Files created
 
 ```
 the-pankh-crm/
 ├── app/
-│   ├── (customer)/page.tsx          customer welcome page
+│   ├── (customer)/                  welcome page, check-in flow, thank-you page
 │   ├── admin/login/                 staff sign-in page and form
 │   ├── admin/mfa/                   two-step verification code page
-│   └── admin/(protected)/           dashboard + account security (sign-in required)
-├── components/                      header, brand logo, form fields, submit button
+│   └── admin/(protected)/           dashboard, visits, account security (sign-in required)
+├── components/                      check-in steps, visit cards, header, logo, form fields, buttons
 ├── lib/
 │   ├── env.ts                       checks the configuration
 │   ├── supabase/                    database connections and secure cookie settings
 │   ├── auth/                        sign in/out, two-step verification, session checks
 │   ├── permissions/                 Owner / Manager rules
+│   ├── services/                    check-in and rate limiting (server only)
+│   ├── constants/                   form choices (relations, food, seating …)
 │   └── validation/                  form validation
 ├── proxy.ts                         protects every /admin address
 ├── supabase/
@@ -178,21 +227,22 @@ the-pankh-crm/
 
 ---
 
-## 6. How to run it
+## 7. How to run it
 
 1. `npm install`
 2. `npx supabase start` (needs Docker; creates the database with all tables and the five offers)
 3. Copy `.env.example` to `.env.local` and fill in the values shown by `npx supabase status`.
 4. Create the first Owner account (SQL in README, section 4).
-5. `npm run dev`, then open http://localhost:3000/admin
+5. `npm run dev`, then open http://localhost:3000 (customer check-in) or http://localhost:3000/admin (staff)
 
 Full details are in [README.md](README.md).
 
 ---
 
-## 7. What is needed from the restaurant
+## 8. What is needed from the restaurant
 
 1. **Logo file** (PNG or SVG) for the website and the QR code.
-2. **Offer details:** the real minimum bill, validity period and terms for each of the five offers.
-3. **Supabase account** (a cloud project) and a **hosting account** (for example Vercel), before going live in Phase 6.
-4. **Private repository:** make the GitHub repository private before real customer data is entered.
+2. **Offer details:** the real minimum bill, validity period and terms for each of the five offers (needed for Phase 3).
+3. **Form choices:** confirm the lists for dining preference, seating areas and food categories. For example, if the restaurant is pure vegetarian, "Non-vegetarian" should be removed.
+4. **Supabase account** (a cloud project) and a **hosting account** (for example Vercel), before going live in Phase 6.
+5. **Private repository:** make the GitHub repository private before real customer data is entered.
