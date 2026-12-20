@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/* The Pankh brand palette — Mediterranean-inspired, premium, minimal. */
+@theme {
+  --color-ivory: #faf7f0;
+  --color-beige: #ece3d2;
+  --color-beige-dark: #d9cbb2;
+  --color-olive: #5b6b3a;
+  --color-olive-dark: #46532c;
+  --color-charcoal: #2b2b28;
+  --color-charcoal-soft: #5a5a54;
+  --color-gold: #b8955a;
+  --color-danger: #a23b2a;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-cormorant), ui-serif, Georgia, serif;
+}
+
+body {
+  background: var(--color-ivory);
+  color: var(--color-charcoal);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-olive);
+  outline-offset: 2px;
+}

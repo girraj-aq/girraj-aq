@@ -1,0 +1,138 @@
+# The Pankh CRM
+
+Customer loyalty and feedback management system for **The Pankh Restaurant & Café, Jaipur**.
+
+- **Customer portal**: a QR-based check-in website (Phase 2).
+- **Admin panel**: a staff dashboard behind a login, with Owner and Manager roles.
+
+| | |
+|---|---|
+| Framework | Next.js 16 (App Router), TypeScript, Tailwind CSS 4 |
+| Database / Auth | Supabase (PostgreSQL 17, Supabase Auth with TOTP MFA) |
+| Validation | Zod |
+| Tests | Vitest (unit + database integration), Playwright (end-to-end) |
+
+Current status: **Phase 1 (Project foundation) is complete.** See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) and [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## Project structure
+
+```
+app/
+  (customer)/              public customer portal (QR flow, from Phase 2)
+  admin/
+    login/                 staff sign in
+    mfa/                   second sign-in step for admins with an authenticator app
+    (protected)/           everything here requires an active admin
+      page.tsx             dashboard
+      security/            turn on two-step verification
+components/
+  admin/  forms/  shared/  (customer/ and rewards/ are added in later phases)
+lib/
+  env.ts                   validated environment variables
+  supabase/                server client (session), admin client (secret key), proxy helper
+  auth/                    session resolution, requireAdmin/requirePermission, server actions
+  permissions/             Owner / Manager permission matrix
+  validation/              Zod schemas
+types/                     database row types
+proxy.ts                   refreshes the session and guards /admin/* (Next.js 16 "proxy", formerly middleware)
+supabase/
+  config.jsonc             local Supabase stack settings
+  migrations/              database schema, RLS and audit (applied in order)
+  seed.sql                 the five launch offers
+tests/
+  unit/                    permissions, validation, env
+  integration/             migrations + constraints + RLS on a throw-away PostgreSQL database
+  e2e/                     browser test of login, MFA and data protection against local Supabase
+```
+
+---
+
+## Running locally
+
+### Requirements
+- Node.js 20.9 or newer (22 recommended)
+- Docker (for the local Supabase stack)
+
+### 1. Install
+```bash
+npm install
+```
+
+### 2. Start a local Supabase stack
+```bash
+npx supabase start
+```
+This applies everything in `supabase/migrations/` and `supabase/seed.sql`. It prints the local API URL, publishable key and secret key.
+
+### 3. Configure environment variables
+```bash
+cp .env.example .env.local
+```
+Fill in the values printed by `npx supabase status`. **Never commit `.env.local`.**
+
+### 4. Create the first Owner
+1. Create a user: in Supabase Studio (http://127.0.0.1:54323) → *Authentication → Users → Add user*, with email + password and *Auto confirm* ticked.
+2. Make that user an Owner (SQL editor):
+   ```sql
+   insert into public.admin_users (id, email, full_name, role)
+   select id, lower(email), 'Owner Name', 'owner'
+   from auth.users where email = 'owner@example.com';
+   ```
+Further Managers can be added the same way with `role = 'manager'` until the Admin User Management page arrives in Phase 5.
+
+### 5. Run the app
+```bash
+npm run dev           # http://localhost:3000  (admin: /admin)
+```
+
+---
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` / `npm start` | Production build / server |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript, no emit |
+| `npm test` | Unit tests (+ database tests if `TEST_DATABASE_URL` is set) |
+| `npm run test:unit` | Unit tests only |
+| `npm run test:integration` | Applies the migrations to a fresh, temporary database on `TEST_DATABASE_URL` and checks constraints, RLS, roles, MFA and audit. Skipped without that variable. |
+| `npm run test:e2e` | Browser test against the running app (`npm run build && npm start`) and **local** Supabase. Refuses to run against a remote project. |
+
+Example for the database tests with the local Supabase Postgres server:
+```bash
+TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54322/postgres npm run test:integration
+```
+> The integration suite installs a small Supabase stand-in (`tests/integration/supabase-auth-stub.sql`) into its own temporary database, so point it at a plain PostgreSQL server *or* at the local Supabase server: it creates and drops its own database either way. Never point it at production.
+
+---
+
+## Security model
+
+- **No database access from the browser.** The `anon` role has no privileges on any table, and no RLS policy targets it. Customer-facing forms (Phase 2+) are handled by validated server code.
+- **Row Level Security on all 11 tables.** Policies call `app_private.is_admin()` / `is_owner()`, which only return true for an *active* admin.
+- **Owner vs Manager** is enforced twice: in the app (`lib/permissions`) and in the database (RLS). A Manager cannot create offers, create or promote admins, delete customers or read the audit log, even by calling the API directly.
+- **Workflow tables** (visits, rewards, feedback, complaints, follow-ups) are read-only to admins at the table level. Confirming visits, redeeming rewards and updating complaints will go through audited, transaction-safe database functions in Phases 2–4. That way a reward can never be marked redeemed by editing a row.
+- **MFA.** Admins can turn on an authenticator app (TOTP) under *Account security*. Once it is on, the app asks for a code at every sign-in, *and* the database refuses that admin's session until the code is given (AAL2).
+- **Audit log.** Every insert, update and delete on business tables is written to `audit_logs` with who did it, the old and new values, and which fields changed. It is append-only, even for the secret key, and only the Owner can read it.
+- **At least one active Owner** must always exist; the database blocks removing or demoting the last one.
+- **Secrets.** Only `SUPABASE_SECRET_KEY` is secret. It is read only in `lib/supabase/admin.ts`, which is marked `server-only`, so importing it from browser code fails the build.
+- Admin responses are `Cache-Control: private, no-store` and `noindex`. Security headers (HSTS, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy) are set on every response.
+
+### Production Supabase settings (set these in the dashboard)
+- Authentication → Sign In / Providers: **disable "Allow new users to sign up"**. Admins are created by the Owner only.
+- Authentication → Multi-Factor: **enable TOTP**.
+- Authentication → Password: minimum length 12, require upper/lower case and digits.
+- Database → Backups: enable daily backups (and Point-in-Time Recovery if the plan allows it). An independent backup procedure is documented in Phase 6.
+- Keep the GitHub repository **private**.
+
+If an admin loses their authenticator device, the Owner can remove the factor in Supabase Dashboard → Authentication → Users → (user) → MFA factors. The admin can then sign in with their password and set it up again.
+
+---
+
+## Deploying
+
+Any Node.js host that supports Next.js 16 works. Set the variables from `.env.example` in the host's encrypted environment settings, and apply the migrations to the production project with `npx supabase link` then `npx supabase db push`. Full deployment, QR-code and backup instructions arrive in Phase 6.
