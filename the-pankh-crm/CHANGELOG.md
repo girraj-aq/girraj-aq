@@ -16,4 +16,9 @@ All notable changes to The Pankh CRM. Format based on [Keep a Changelog](https:/
 - Role-based access control: permission matrix for Owner and Manager (`lib/permissions`), and `requireAdmin()` / `requirePermission()` for pages and server actions.
 - Admin shell (header, role badge, navigation) and a Phase 1 dashboard showing the signed-in admin's access.
 - Security headers, `no-store` caching for admin pages, `noindex` for the admin area.
+- HTTP-only, SameSite=Lax (Secure in production) admin session cookies.
+- Requirements self-check table in DEVELOPMENT_STATUS.md.
 - Tests: 13 unit tests, 47 database integration tests, 10-step browser end-to-end test.
+
+### Notes
+- Repository moved to the private `girraj-aq/the-pankh-crm`.

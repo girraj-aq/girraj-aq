@@ -148,6 +148,11 @@ try {
     assert.ok(perms.includes("rewards.redeem"));
     assert.ok(!perms.includes("offers.manage"));
     assert.ok(!perms.includes("admins.manage"));
+    // Session cookie must be HTTP-only: invisible to page scripts.
+    const authCookies = (await context.cookies()).filter((c) => c.name.includes("auth-token"));
+    assert.ok(authCookies.length > 0, "no auth cookie set");
+    assert.ok(authCookies.every((c) => c.httpOnly && c.sameSite === "Lax"), JSON.stringify(authCookies));
+    assert.ok(!(await page.evaluate(() => document.cookie)).includes("auth-token"), "session readable from JS");
     await page.getByRole("button", { name: "Sign out" }).click();
     await page.waitForURL(`${APP_URL}/admin/login`);
   });
