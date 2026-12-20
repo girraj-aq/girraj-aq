@@ -12,7 +12,7 @@ Customer loyalty and feedback management system for **The Pankh Restaurant & Caf
 | Validation | Zod |
 | Tests | Vitest (unit + database integration), Playwright (end-to-end) |
 
-Current status: **Phase 1 (Project foundation) is complete.** See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) and [CHANGELOG.md](CHANGELOG.md).
+Current status: **Phase 1 (Project foundation) is complete.** See [WORK_SUMMARY.md](WORK_SUMMARY.md) for a plain-language summary, [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for the detailed self-check, and [CHANGELOG.md](CHANGELOG.md).
 
 ---
 

@@ -18,7 +18,8 @@ All notable changes to The Pankh CRM. Format based on [Keep a Changelog](https:/
 - Security headers, `no-store` caching for admin pages, `noindex` for the admin area.
 - HTTP-only, SameSite=Lax (Secure in production) admin session cookies.
 - Requirements self-check table in DEVELOPMENT_STATUS.md.
+- WORK_SUMMARY.md: plain-language summary of everything built in Phase 1.
 - Tests: 13 unit tests, 47 database integration tests, 10-step browser end-to-end test.
 
 ### Notes
-- Repository moved to the private `girraj-aq/the-pankh-crm`.
+- Code is in the `the-pankh-crm/` folder of `girraj-aq/girraj-aq` (currently public; must be made private before launch).

@@ -53,7 +53,7 @@ Key rules enforced by the database:
 The end-to-end test covers: the public key cannot read or write any table through the REST API; a signed-out visitor is redirected; wrong password; non-admin rejected; Manager sign-in and permissions; session cookie is HTTP-only and unreadable from page scripts; Manager blocked by RLS from creating offers and promoting themselves; Owner MFA setup; MFA challenge required (wrong code rejected, correct code accepted); and the database refusing an MFA user's password-only session.
 
 ### Known issues / decisions
-- **The repository must be private.** The code lives in the private repository `girraj-aq/the-pankh-crm`. It is not pushed to the public `girraj-aq/girraj-aq` profile repository.
+- **The repository is currently public.** At the owner's request the code is in the `the-pankh-crm/` folder of `girraj-aq/girraj-aq` (branch `claude/magical-cannon-wc57hs`), which is a public repository. The plan requires a private repository: move the code, or make this repository private, before any real customer data or production configuration exists. No secrets are committed.
 - The Next.js 16 scaffold enabled `cacheComponents`. It was turned off on purpose: every admin page is rendered per request and nothing that contains customer data is cached.
 - Admin accounts are created manually (SQL, see README) until the Admin User Management page in Phase 5.
 - Offer minimum bill, validity and terms in `seed.sql` are placeholders. The Owner must review them before launch (editable from Phase 3).
@@ -69,7 +69,7 @@ Checked against the master plan, section by section. ✅ = done and tested, ⏳ 
 |---|---|---|---|
 | §2 Stack | Next.js App Router, TypeScript, Tailwind, Supabase PostgreSQL + Auth, Zod | ✅ | `package.json`, `lib/` |
 | §2 Stack | One simple Next.js project, no microservices | ✅ | single app |
-| §2 / §12 | Private GitHub repository | ✅ | `girraj-aq/the-pankh-crm` (private) |
+| §2 / §12 | Private GitHub repository | ⚠️ Open | code is in public `girraj-aq/girraj-aq` at the owner's request; must be made private before launch |
 | §3B | Admin Login page | ✅ | `app/admin/login`, e2e |
 | §3B | Other admin pages (customers, offers, reports …) | ⏳ Phases 3–5 | — |
 | §3A | Customer portal pages | ⏳ Phase 2 | welcome placeholder only |
