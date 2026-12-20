@@ -1,6 +1,6 @@
 {
   "name": "the-pankh-crm",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -12,9 +12,10 @@
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
     "test:watch": "vitest",
-    "test:e2e": "npm run test:e2e:auth && npm run test:e2e:checkin",
+    "test:e2e": "npm run test:e2e:auth && npm run test:e2e:checkin && npm run test:e2e:rewards",
     "test:e2e:auth": "node --env-file-if-exists=.env.local tests/e2e/admin-auth.e2e.mjs",
-    "test:e2e:checkin": "node --env-file-if-exists=.env.local tests/e2e/customer-checkin.e2e.mjs"
+    "test:e2e:checkin": "node --env-file-if-exists=.env.local tests/e2e/customer-checkin.e2e.mjs",
+    "test:e2e:rewards": "node --env-file-if-exists=.env.local tests/e2e/rewards.e2e.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

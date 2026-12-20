@@ -10,7 +10,7 @@ insert into public.offers
 values
   ('DECORATION', 'Birthday / Anniversary Decoration',
    'Complimentary table decoration for your birthday or anniversary celebration.',
-   'Valid only on the date of a birthday or anniversary registered with us. Advance notice may be required. One reward per visit. Cannot be combined with other offers.',
+   'Available within 3 days before or after a birthday or anniversary registered with us. Advance notice may be required. One reward per visit. Cannot be combined with other offers.',
    0, 1, true, 1),
   ('DESSERT', 'Complimentary Dessert',
    'Enjoy a complimentary dessert with your meal.',

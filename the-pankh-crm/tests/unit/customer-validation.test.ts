@@ -99,9 +99,9 @@ describe("check-in payload", () => {
     expect(checkInSchema.safeParse(bad).success).toBe(false);
   });
 
-  it("returning customers send only mobile and party size", () => {
+  it("returning customers send only mobile, party size and their reward choice", () => {
     const r = checkInSchema.parse({ kind: "returning", submissionKey: KEY, mobile: "9876543210", partySize: "3" });
-    expect(r).toEqual({ kind: "returning", submissionKey: KEY, mobile: "9876543210", partySize: 3 });
+    expect(r).toEqual({ kind: "returning", submissionKey: KEY, mobile: "9876543210", partySize: 3, offerId: null });
   });
 
   it("requires a valid submission key", () => {

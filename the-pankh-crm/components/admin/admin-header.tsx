@@ -9,6 +9,8 @@ type NavItem = { href: string; label: string; permission?: Permission };
 const NAV_ITEMS: NavItem[] = [
   { href: "/admin", label: "Dashboard", permission: "dashboard.view" },
   { href: "/admin/visits", label: "Visits", permission: "visits.view" },
+  { href: "/admin/rewards", label: "Rewards", permission: "offers.view" },
+  { href: "/admin/offers", label: "Offers", permission: "offers.view" },
   { href: "/admin/security", label: "Account security" },
 ];
 

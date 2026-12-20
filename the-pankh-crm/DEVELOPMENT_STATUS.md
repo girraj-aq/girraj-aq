@@ -6,10 +6,93 @@ _Last updated: 2026-12-20_
 |---|---|---|
 | 1 | Project foundation: Next.js, TypeScript, Tailwind, Supabase, migrations, admin auth, Owner/Manager permissions | ✅ Complete |
 | 2 | Customer portal: welcome, mobile entry, registration, family details, existing-customer flow, visit creation, staff visit confirmation | ✅ Complete |
-| 3 | Reward system: offers management, reward selection, status, redemption, duplicate prevention | ⏳ Next |
-| 4 | Feedback and complaints: first-visit feedback, complaints, follow-ups, improvement history | Not started |
+| 3 | Reward system: offers management, reward selection, status, redemption, duplicate prevention | ✅ Complete |
+| 4 | Feedback and complaints: first-visit feedback, complaints, follow-ups, improvement history | ⏳ Next |
 | 5 | Admin dashboard: stats, customers, visit history, offers, complaints, calendar, reports, export, admin users, settings | Not started |
 | 6 | Testing and launch: full test pass, security, mobile, backups, deployment, QR code | Not started |
+
+---
+
+## Phase 3: Reward system ✅
+
+### Features completed
+- **Reward selection in check-in** (`/check-in`, new step "Choose your reward"): new and returning customers see every active offer as a card with its description, minimum bill, redeem window, end date, occasion condition and **full terms and conditions**. They choose exactly one offer or "No reward this time"; a choice is required. Birthday/anniversary offers are greyed out for a new customer whose dates are not near today.
+- **Thank-you page** shows the chosen reward with its minimum bill and redeem window. It shows only public offer details, never customer data.
+- **Rewards page** (`/admin/rewards`), the staff redemption desk:
+  - Three lists: *Ready to redeem*, *Waiting for visit confirmation*, and *Today's history* (redeemed, cancelled or expired).
+  - **Find by visit number**, the number the customer shows on their phone.
+  - **Redeem:** staff enter the bill amount, and the minimum bill is checked. The staff ID, time and bill amount are stored.
+  - **Cancel reward** (reason required) and **Change reward** (reason required).
+  - For birthday/anniversary offers, the card shows the customer's registered day and month so staff can check.
+  - Auto-refresh every 30 s.
+- **Visits page:** every visit card shows its reward and status. Staff can **add or change** the reward, for example when a customer changes their mind at the table.
+- **Offers page** (`/admin/offers`): every offer with its configuration.
+  - The **Owner** can **create, edit, disable/enable and delete** offers. Each offer has its own code, title, description, terms, minimum bill, validity dates, redeem window in days, birthday/anniversary rule with its window, display order and active flag.
+  - **Managers** can view offers only. The edit pages redirect them, and the database refuses their writes.
+- Navigation gains **Rewards** and **Offers**.
+
+### Reward statuses (plan §6)
+| Status | Meaning | Set by |
+|---|---|---|
+| Selected | Chosen at check-in; visit not yet confirmed | Customer check-in (the only status the portal can create) |
+| Pending | Visit confirmed by staff; ready to redeem until the end of its redeem window (IST) | Automatically when staff confirm the visit |
+| Redeemed | Applied to the bill; staff ID, time and bill amount stored | Staff only (`admin_redeem_reward`) |
+| Cancelled | Cancelled with a reason, or because the visit was cancelled | Staff only |
+| Expired | Not redeemed in time | Automatically, as the system, recorded in the audit log |
+
+### How the plan's rules are met
+| Rule | How |
+|---|---|
+| One offer per visit | `offer_redemptions.visit_id` is unique (database), and the portal sends a single offer id |
+| Reward selection in a transaction | `portal_check_in()` checks the offer, then writes the profile, visit and reward in one transaction. If the offer is not available, nothing is saved and the customer picks again |
+| Each redemption connected to a Visit ID | Composite foreign key `(visit_id, customer_id)` → `visits` |
+| Prevent duplicate redemption | Row lock (`select … for update`) in `admin_redeem_reward`, which refuses anything not *pending*. Tested with two simultaneous staff redemptions: exactly one succeeds |
+| Store redemption date, status and staff ID | `redeemed_at`, `status`, `redeemed_by` (staff ID from the session, never from the form) and `bill_amount`; plus the audit log |
+| Customer can never mark a reward redeemed | The portal's only reward write is "selected" inside `portal_check_in`. No API role can update `offer_redemptions` directly. The redeem function needs a signed-in active admin and is not callable with the public key or the server's customer-side key |
+| Minimum bill per offer | Checked by the database at redemption |
+| Validity per offer | `valid_from` / `valid_until` and `is_active` checked when the offer is listed and again when it is chosen |
+| Terms shown to customers | Always visible on each offer card |
+| Owner creates/edits/disables/deletes; Manager views and redeems | Permission checks in the server actions, plus RLS on `offers` (Owner-only writes). An offer with reward history cannot be deleted (it can be disabled), so past records stay intact. `created_by`/`updated_by` are set by the database |
+| Cancelling a visit cancels its reward | Database trigger. A visit whose reward was already redeemed cannot be cancelled |
+
+### Database changes (migration `20261220000004_rewards.sql`)
+- `offers.occasion_window_days`: days before or after a birthday/anniversary in which an occasion offer may be chosen (default 3).
+- A trigger sets `offers.created_by` / `updated_by` from the signed-in admin.
+- Rule functions:
+  - `app_private.today_ist`
+  - `offer_is_available`
+  - `days_from_occasion`: handles the new year and 29 Feb
+  - `offer_is_eligible`
+  - `reward_expiry`: midnight IST after the redeem window
+- `portal_active_offers()`: public offer fields only. Server key only.
+- `portal_check_in(…, p_offer_id)` replaces the Phase 2 version, with a new outcome `offer_unavailable`. A duplicate or already-pending check-in keeps its original reward. A stale unconfirmed visit's reward is cancelled.
+- Trigger `visits_sync_reward`: visit confirmed → reward *pending* with its expiry; visit cancelled → reward *cancelled* (blocked if already redeemed).
+- Staff functions (signed-in active admins only, all audited):
+  - `admin_redeem_reward`
+  - `admin_cancel_reward`
+  - `admin_set_visit_reward`
+  - `admin_expire_rewards`
+- Error codes PK001–PK005 give staff clear messages: already redeemed, expired, bill below minimum, not ready, and offer not available.
+- `seed.sql`: the decoration offer's placeholder terms now match the 3-day window.
+
+### Tests executed
+| Suite | Result |
+|---|---|
+| Unit tests (new: occasion rule, labels, rupee format, reward choice, bill amount, offer form) | 52 / 52 passed |
+| Database tests: Phase 1 + 2 suites + new reward suite (31 tests) | 98 / 98 passed on PostgreSQL 16 **and** Supabase PostgreSQL 17 |
+| New rewards suite covers | Offer listing and hiding; one reward per visit; transactional selection; disabled/unknown offers; occasion rule for new and returning customers; duplicate/pending check-ins keep the original reward; lifecycle on confirm/cancel; redemption refused to the customer side, the public key, strangers and direct table writes; refused before confirmation; minimum bill; staff ID/time/bill stored and audited; **double redemption refused, including two simultaneous redemptions**; expiry (refused and marked as the system); cancel and change with reasons; Owner vs Manager offer management; offer settings validation |
+| Browser test: rewards (14 steps: Owner edits an offer, phone check-in with reward, staff confirm and redeem on desktop, Manager read-only, Owner creates/disables/deletes an offer) | 14 / 14 passed |
+| Browser tests: customer check-in (11) and admin auth (10), re-run | 21 / 21 passed |
+| Build, typecheck, lint | ✅ clean |
+| Visual check: reward step and thank-you on Pixel 7; Rewards, Visits and Offers pages on desktop | ✅ |
+
+### Decisions and known limits
+- **Choosing a reward is required, but "No reward this time" is a valid choice.** Every customer makes a deliberate choice.
+- **Birthday/anniversary offers for returning customers** are checked against the dates stored in their profile. A person who only knows a mobile number learns at most that this one offer is "not available for this visit". No dates are shown, and the check-in is rate-limited.
+- **Expiry** is applied whenever staff open the Rewards page, and redemption itself always refuses an expired reward. A scheduled database job (pg_cron) can be added at launch in Phase 6.
+- **Editing an offer** affects new check-ins. Rewards already chosen keep their offer, and the *current* minimum bill is checked at redemption.
+- **Offer minimum bills and terms are still placeholders.** The Owner can now set them on the Offers page; the real values are needed from the restaurant.
+- Offer performance figures (popularity, redemptions) are part of the dashboard and reports in Phase 5.
 
 ---
 
@@ -65,7 +148,7 @@ _Last updated: 2026-12-20_
 - **Client IP for rate limiting** is read from `x-forwarded-for` / `x-real-ip`. On Vercel and similar hosts the platform sets these. On a self-managed server, make sure the reverse proxy overwrites (not appends) that header. The per-mobile limit does not depend on it.
 - `visit_number` counts check-ins (including cancelled ones). "First visit" is decided separately, from confirmed visits.
 - The form option lists (relations, dining, seating, food categories) are in `lib/constants/customer.ts` and can be changed on request.
-- Reward selection (Phase 3), feedback and complaint follow-up (Phase 4) will be added between the details step and the thank-you page.
+- Reward selection was added in Phase 3. Feedback and complaint follow-up (Phase 4) will be added before the thank-you page.
 
 ---
 

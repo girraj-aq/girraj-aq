@@ -45,3 +45,10 @@ export function fromIndiaDateTimeInput(value: string): string | null {
   const date = new Date(`${value}:00${IST_OFFSET}`);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
+
+/** A calendar date ("YYYY-MM-DD") as e.g. "31 Dec 2026". */
+export function formatDate(date: string): string {
+  return new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
+}

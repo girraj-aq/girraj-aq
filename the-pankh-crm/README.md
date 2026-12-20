@@ -2,7 +2,7 @@
 
 Customer loyalty and feedback management system for **The Pankh Restaurant & Café, Jaipur**.
 
-- **Customer portal**: a QR-based check-in website (Phase 2).
+- **Customer portal**: a QR-based check-in website where customers choose a reward for their visit (Phases 2–3).
 - **Admin panel**: a staff dashboard behind a login, with Owner and Manager roles.
 
 | | |
@@ -12,7 +12,7 @@ Customer loyalty and feedback management system for **The Pankh Restaurant & Caf
 | Validation | Zod |
 | Tests | Vitest (unit + database integration), Playwright (end-to-end) |
 
-Current status: **Phases 1 (foundation) and 2 (customer portal) are complete.** See [WORK_SUMMARY.md](WORK_SUMMARY.md) for a plain-language summary, [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for the detailed self-check, and [CHANGELOG.md](CHANGELOG.md).
+Current status: **Phases 1 (foundation), 2 (customer portal) and 3 (reward system) are complete.** See [WORK_SUMMARY.md](WORK_SUMMARY.md) for a plain-language summary, [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for the detailed self-check, and [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -29,17 +29,21 @@ app/
     mfa/                   second sign-in step for admins with an authenticator app
     (protected)/           everything here requires an active admin
       page.tsx             dashboard
-      visits/              confirm / correct / cancel check-ins
+      visits/              confirm / correct / cancel check-ins, add or change a visit's reward
+      rewards/             redemption desk: redeem / cancel / change rewards, find by visit number
+      offers/              offer list; Owner creates, edits, disables and deletes offers
       security/            turn on two-step verification
 components/
-  admin/  customer/  forms/  shared/  (rewards/ is added in Phase 3)
+  admin/  customer/  forms/  shared/
 lib/
   env.ts                   validated environment variables
   supabase/                server client (session), admin client (secret key), proxy helper
   auth/                    session resolution, requireAdmin/requirePermission, server actions
   permissions/             Owner / Manager permission matrix
-  validation/              Zod schemas (auth, customer, visit)
-  services/                server-only business logic: check-in, rate limiting
+  validation/              Zod schemas (auth, customer, visit, reward, offer)
+  services/                server-only business logic: check-in, offers, rewards, rate limiting
+  rewards/                 reward statuses, occasion rule and labels (shared by portal and admin)
+  admin/                   staff error messages
   constants/               form option lists
   format.ts                India time-zone display helpers
 types/                     database row types
@@ -51,7 +55,7 @@ supabase/
 tests/
   unit/                    permissions, validation, env
   integration/             migrations + constraints + RLS on a throw-away PostgreSQL database
-  e2e/                     browser tests (admin auth, customer check-in) against local Supabase
+  e2e/                     browser tests (admin auth, customer check-in, rewards) against local Supabase
 ```
 
 ---
@@ -107,7 +111,7 @@ npm run dev           # http://localhost:3000  (admin: /admin)
 | `npm test` | Unit tests (+ database tests if `TEST_DATABASE_URL` is set) |
 | `npm run test:unit` | Unit tests only |
 | `npm run test:integration` | Applies the migrations to a fresh, temporary database on `TEST_DATABASE_URL` and checks constraints, RLS, roles, MFA and audit. Skipped without that variable. |
-| `npm run test:e2e` | Both browser tests against the running app (`npm run build && npm start`) and **local** Supabase. Refuses to run against a remote project. `test:e2e:auth` / `test:e2e:checkin` run one. |
+| `npm run test:e2e` | All three browser tests against the running app (`npm run build && npm start`) and **local** Supabase. Refuses to run against a remote project. `test:e2e:auth` / `test:e2e:checkin` / `test:e2e:rewards` run one. Run `npx supabase db reset` between runs to clear the test Owner the last-owner guard keeps. |
 
 Example for the database tests with the local Supabase Postgres server:
 ```bash
@@ -124,7 +128,7 @@ TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54322/postgres npm run 
 - **Rate limits** on public forms are stored in the database (they work across server instances). Client addresses and numbers are stored only as keyed one-way hashes. The client address comes from `x-forwarded-for` / `x-real-ip`; on a self-managed server, configure the reverse proxy to overwrite that header.
 - **Row Level Security on all 11 tables.** Policies call `app_private.is_admin()` / `is_owner()`, which only return true for an *active* admin.
 - **Owner vs Manager** is enforced twice: in the app (`lib/permissions`) and in the database (RLS). A Manager cannot create offers, create or promote admins, delete customers or read the audit log, even by calling the API directly.
-- **Workflow tables** (visits, rewards, feedback, complaints, follow-ups) are read-only to admins at the table level. Confirming visits, redeeming rewards and updating complaints will go through audited, transaction-safe database functions in Phases 2–4. That way a reward can never be marked redeemed by editing a row.
+- **Workflow tables** (visits, rewards, feedback, complaints, follow-ups) are read-only to admins at the table level. Confirming visits and redeeming rewards go through audited, transaction-safe database functions (Phases 2–3); updating complaints follows in Phase 4. That way a reward can never be marked redeemed by editing a row: only `admin_redeem_reward`, called by a signed-in active admin, can do it, once.
 - **MFA.** Admins can turn on an authenticator app (TOTP) under *Account security*. Once it is on, the app asks for a code at every sign-in, *and* the database refuses that admin's session until the code is given (AAL2).
 - **Audit log.** Every insert, update and delete on business tables is written to `audit_logs` with who did it, the old and new values, and which fields changed. It is append-only, even for the secret key, and only the Owner can read it.
 - **At least one active Owner** must always exist; the database blocks removing or demoting the last one.

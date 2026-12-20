@@ -79,12 +79,16 @@ export const customerDetailsSchema = z.object({
   anniversary: optionalDate("anniversary date"),
 });
 
+/** The chosen reward; null means "no reward this time". */
+const offerIdSchema = z.uuid({ error: "Please choose a reward" }).nullable().default(null);
+
 export const checkInSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("returning"),
     submissionKey: z.uuid(),
     mobile: mobileSchema,
     partySize: partySizeSchema,
+    offerId: offerIdSchema,
   }),
   z.object({
     kind: z.literal("new"),
@@ -94,6 +98,7 @@ export const checkInSchema = z.discriminatedUnion("kind", [
     familyMembers: z.array(familyMemberSchema).max(MAX_FAMILY_MEMBERS).default([]),
     preferences: preferencesSchema.optional(),
     consent: z.literal(true, { error: "Please agree so we can save your details" }),
+    offerId: offerIdSchema,
   }),
 ]);
 

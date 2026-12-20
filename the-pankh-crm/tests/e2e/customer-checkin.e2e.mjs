@@ -41,6 +41,13 @@ async function startCheckIn(number) {
   await page.getByRole("button", { name: "Continue" }).click();
 }
 
+/** Reward step: choose "No reward this time" and finish (rewards are covered by rewards.e2e.mjs). */
+async function finishWithoutReward() {
+  await page.getByRole("heading", { name: "Choose your reward" }).waitFor();
+  await page.getByLabel("No reward this time").check();
+  await page.getByRole("button", { name: "Complete check-in" }).click();
+}
+
 async function visitsFor(number) {
   const { data, error } = await admin
     .from("visits")
@@ -100,11 +107,12 @@ try {
     await page.getByLabel("Seating preference").selectOption("garden");
 
     // Consent is required.
-    await page.getByRole("button", { name: "Complete check-in" }).click();
+    await page.getByRole("button", { name: "Next" }).click();
     await page.getByText("Please agree so we can save your details").waitFor();
 
     await page.getByRole("checkbox").check();
-    await page.getByRole("button", { name: "Complete check-in" }).click();
+    await page.getByRole("button", { name: "Next" }).click();
+    await finishWithoutReward();
     await page.waitForURL(/\/thank-you\?/);
     await page.getByRole("heading", { name: "Welcome to the family!" }).waitFor();
     firstRef = (await page.getByTestId("visit-ref").textContent()).trim();
@@ -136,7 +144,8 @@ try {
     const text = await page.locator("main").innerText();
     assert.ok(!text.includes(customerName), "the customer's name was shown to someone who only typed the number");
     await page.getByLabel("Number of guests today").fill("2");
-    await page.getByRole("button", { name: "Check in" }).click();
+    await page.getByRole("button", { name: "Next" }).click();
+    await finishWithoutReward();
     await page.waitForURL(/\/thank-you\?/);
     await page.getByText("You are already checked in.").waitFor();
     assert.equal((await page.getByTestId("visit-ref").textContent()).trim(), firstRef);
@@ -166,7 +175,8 @@ try {
     await startCheckIn(mobile);
     await page.getByRole("heading", { name: "Welcome back!" }).waitFor();
     await page.getByLabel("Number of guests today").fill("5");
-    await page.getByRole("button", { name: "Check in" }).click();
+    await page.getByRole("button", { name: "Next" }).click();
+    await finishWithoutReward();
     await page.waitForURL(/\/thank-you\?/);
     await page.getByRole("heading", { name: "Thank you!" }).waitFor();
     secondRef = (await page.getByTestId("visit-ref").textContent()).trim();

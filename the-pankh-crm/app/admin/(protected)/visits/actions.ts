@@ -1,21 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { PostgrestError } from "@supabase/supabase-js";
+import { staffErrorMessage, type ActionState } from "@/lib/admin/action-error";
 import { requirePermission } from "@/lib/auth/session";
 import { fromIndiaDateTimeInput } from "@/lib/format";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cancelVisitSchema, confirmVisitSchema, correctVisitSchema } from "@/lib/validation/visit";
 
-export type VisitActionState = { error?: string; success?: string } | undefined;
+export type VisitActionState = ActionState;
 
-/** Turns database errors into messages for staff, without leaking internals. */
-function message(error: PostgrestError): string {
-  if (error.code === "42501") return "You do not have permission to do this.";
-  if (error.code === "P0002" || error.code === "22023") return error.message;
-  console.error("visit action failed", error.code, error.message);
-  return "Something went wrong. Please refresh and try again.";
-}
+const message = (error: Parameters<typeof staffErrorMessage>[0]) => staffErrorMessage(error, "visit action");
 
 export async function confirmVisit(_prev: VisitActionState, formData: FormData): Promise<VisitActionState> {
   await requirePermission("visits.confirm");
@@ -35,6 +29,7 @@ export async function confirmVisit(_prev: VisitActionState, formData: FormData):
   if (error) return { error: message(error) };
 
   revalidatePath("/admin/visits");
+  revalidatePath("/admin/rewards");
   return { success: "Visit confirmed." };
 }
 
@@ -51,6 +46,7 @@ export async function cancelVisit(_prev: VisitActionState, formData: FormData): 
   if (error) return { error: message(error) };
 
   revalidatePath("/admin/visits");
+  revalidatePath("/admin/rewards");
   return { success: "Visit cancelled." };
 }
 
@@ -78,5 +74,6 @@ export async function correctVisit(_prev: VisitActionState, formData: FormData):
   if (error) return { error: message(error) };
 
   revalidatePath("/admin/visits");
+  revalidatePath("/admin/rewards");
   return { success: "Visit corrected. The change and reason are saved in the audit log." };
 }

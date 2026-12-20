@@ -31,7 +31,13 @@ export async function lookupMobileAction(input: { mobile: string; website?: stri
 
 export type CheckInActionResult =
   | { ok: true; visitRef: number; alreadyPending: boolean; isNewCustomer: boolean }
-  | { ok: false; error: string; fieldErrors?: Record<string, string>; registrationRequired?: boolean };
+  | {
+      ok: false;
+      error: string;
+      fieldErrors?: Record<string, string>;
+      registrationRequired?: boolean;
+      offerUnavailable?: boolean;
+    };
 
 export async function submitCheckInAction(input: unknown): Promise<CheckInActionResult> {
   const raw = (input ?? {}) as Record<string, unknown>;
@@ -56,6 +62,13 @@ export async function submitCheckInAction(input: unknown): Promise<CheckInAction
     const result = await submitCheckIn(data);
     if (result.outcome === "registration_required") {
       return { ok: false, error: "Please register first.", registrationRequired: true };
+    }
+    if (result.outcome === "offer_unavailable") {
+      return {
+        ok: false,
+        error: "This reward isn't available for this visit. Please choose another.",
+        offerUnavailable: true,
+      };
     }
     return {
       ok: true,

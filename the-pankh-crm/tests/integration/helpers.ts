@@ -14,6 +14,8 @@ export type Who = { role: "anon" | "authenticated" | "service_role"; sub?: strin
 
 export type TestDatabase = {
   db: Client;
+  /** Opens an extra connection to the same test database (caller must end it). */
+  connect(): Promise<Client>;
   /** Run `fn` as an API role inside a transaction that is rolled back. */
   as<T>(who: Who, fn: (c: Client) => Promise<T>): Promise<T>;
   /** Same as `as`, but commits. */
@@ -62,6 +64,11 @@ export async function createTestDatabase(): Promise<TestDatabase> {
 
   return {
     db,
+    async connect() {
+      const c = new Client({ connectionString: url.toString() });
+      await c.connect();
+      return c;
+    },
     async as(who, fn) {
       await begin(who);
       try {

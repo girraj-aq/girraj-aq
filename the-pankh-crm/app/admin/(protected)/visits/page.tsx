@@ -4,6 +4,7 @@ import { VisitCard, type VisitView } from "@/components/admin/visit-card";
 import { requirePermission } from "@/lib/auth/session";
 import { startOfTodayInIndia } from "@/lib/format";
 import { hasPermission } from "@/lib/permissions";
+import { getOfferOptions } from "@/lib/services/rewards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Visits" };
@@ -11,15 +12,17 @@ export const metadata = { title: "Visits" };
 const VISIT_COLUMNS = `
   id, visit_ref, visit_number, visit_at, party_size, status, is_first_visit, staff_notes, cancellation_reason,
   customer:customers(full_name, mobile),
-  confirmer:admin_users!visits_confirmed_by_fkey(full_name)
+  confirmer:admin_users!visits_confirmed_by_fkey(full_name),
+  reward:offer_redemptions(id, status, offer:offers(title))
 `;
 
 export default async function VisitsPage() {
   const admin = await requirePermission("visits.view");
   const canManage = hasPermission(admin.role, "visits.confirm");
+  const canRedeem = hasPermission(admin.role, "rewards.redeem");
   const supabase = await createSupabaseServerClient();
 
-  const [pending, today] = await Promise.all([
+  const [pending, today, offers] = await Promise.all([
     supabase.from("visits").select(VISIT_COLUMNS).eq("status", "pending").order("visit_at", { ascending: true }).limit(100),
     supabase
       .from("visits")
@@ -28,6 +31,7 @@ export default async function VisitsPage() {
       .gte("visit_at", startOfTodayInIndia())
       .order("visit_at", { ascending: false })
       .limit(200),
+    getOfferOptions(supabase),
   ]);
 
   const error = pending.error ?? today.error;
@@ -55,7 +59,7 @@ export default async function VisitsPage() {
             No check-ins are waiting.
           </p>
         ) : (
-          pendingVisits.map((v) => <VisitCard key={v.id} visit={v} canManage={canManage} />)
+          pendingVisits.map((v) => <VisitCard key={v.id} visit={v} canManage={canManage} canRedeem={canRedeem} offers={offers} />)
         )}
       </section>
 
@@ -66,7 +70,7 @@ export default async function VisitsPage() {
         {todayVisits.length === 0 ? (
           <p className="text-sm text-charcoal-soft">No confirmed or cancelled visits yet today.</p>
         ) : (
-          todayVisits.map((v) => <VisitCard key={v.id} visit={v} canManage={canManage} />)
+          todayVisits.map((v) => <VisitCard key={v.id} visit={v} canManage={canManage} canRedeem={canRedeem} offers={offers} />)
         )}
       </section>
     </div>

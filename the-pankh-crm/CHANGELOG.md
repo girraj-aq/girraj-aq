@@ -2,6 +2,37 @@
 
 All notable changes to The Pankh CRM. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.3.0] — 2026-12-20 — Phase 3: Reward system
+
+### Added
+- Reward step in check-in for new and returning customers:
+  - offer cards with conditions and full terms, plus "No reward this time"
+  - occasion offers greyed out when they don't apply
+- The thank-you page shows the chosen reward.
+- Staff Rewards page (`/admin/rewards`):
+  - ready / waiting / today's history lists, and search by visit number
+  - redeem with bill amount (minimum bill enforced), cancel and change, each with a reason
+- Visits page shows each visit's reward and lets staff add or change it.
+- Offers page (`/admin/offers`):
+  - the Owner can create, edit, enable/disable and delete offers (offers with reward history can only be disabled)
+  - Managers can view offers only
+- Migration `20261220000004_rewards.sql`:
+  - offer occasion window; database-set offer actors
+  - availability and eligibility rules; `portal_active_offers()`
+  - `portal_check_in()` with reward selection in the same transaction
+  - a trigger tying the reward status to the visit
+  - `admin_redeem_reward` (row-locked, single use), `admin_cancel_reward`, `admin_set_visit_reward`, `admin_expire_rewards`
+- Tests:
+  - 14 new unit tests
+  - 31 new database tests, including simultaneous redemption
+  - a 14-step rewards browser test
+
+### Changed
+- Check-in has a third step for new customers (and a second for returning ones) when offers are active.
+- Shared staff error messages and action form component.
+- Admin navigation gains "Rewards" and "Offers".
+- Placeholder terms for the decoration offer match its 3-day window.
+
 ## [0.2.0] — 2026-12-20 — Phase 2: Customer portal
 
 ### Added

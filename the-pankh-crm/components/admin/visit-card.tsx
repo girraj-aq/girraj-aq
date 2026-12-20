@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
-import { cancelVisit, confirmVisit, correctVisit, type VisitActionState } from "@/app/admin/(protected)/visits/actions";
-import { Field, FormMessage } from "@/components/forms/field";
-import { SubmitButton } from "@/components/forms/submit-button";
+import { cancelVisit, confirmVisit, correctVisit } from "@/app/admin/(protected)/visits/actions";
+import { ActionForm } from "@/components/admin/action-form";
+import { ChangeRewardForm, RewardStatusBadge, type OfferOption } from "@/components/admin/reward-card";
+import { Field } from "@/components/forms/field";
+import type { RewardStatus } from "@/lib/rewards";
 import { formatDateTime, toIndiaDateTimeInput } from "@/lib/format";
 
 export type VisitView = {
@@ -18,7 +19,11 @@ export type VisitView = {
   cancellation_reason: string | null;
   customer: { full_name: string; mobile: string } | null;
   confirmer: { full_name: string } | null;
+  /** PostgREST returns the one-per-visit reward as an object or a one-item list. */
+  reward: VisitReward | VisitReward[] | null;
 };
+
+type VisitReward = { id: string; status: RewardStatus; offer: { title: string } | null };
 
 const STATUS_STYLES = {
   pending: "bg-gold/15 text-charcoal",
@@ -26,29 +31,20 @@ const STATUS_STYLES = {
   cancelled: "bg-danger/10 text-danger",
 };
 
-function ActionForm({
-  action,
-  children,
-  submitLabel,
-  pendingLabel,
+export function VisitCard({
+  visit,
+  canManage,
+  canRedeem,
+  offers,
 }: {
-  action: (state: VisitActionState, formData: FormData) => Promise<VisitActionState>;
-  children: React.ReactNode;
-  submitLabel: string;
-  pendingLabel: string;
+  visit: VisitView;
+  canManage: boolean;
+  canRedeem: boolean;
+  offers: OfferOption[];
 }) {
-  const [state, formAction] = useActionState(action, undefined);
-  return (
-    <form action={formAction} className="space-y-3">
-      <FormMessage error={state?.error} success={state?.success} />
-      {children}
-      <SubmitButton pendingText={pendingLabel}>{submitLabel}</SubmitButton>
-    </form>
-  );
-}
-
-export function VisitCard({ visit, canManage }: { visit: VisitView; canManage: boolean }) {
   const hidden = <input type="hidden" name="visitId" value={visit.id} />;
+  const reward = Array.isArray(visit.reward) ? visit.reward[0] : visit.reward;
+  const rewardChangeable = !reward || reward.status === "selected" || reward.status === "pending" || reward.status === "cancelled";
 
   return (
     <article className="rounded-lg border border-beige bg-white p-4" data-testid={`visit-${visit.visit_ref}`}>
@@ -68,6 +64,18 @@ export function VisitCard({ visit, canManage }: { visit: VisitView; canManage: b
           <span className={`rounded-full px-2.5 py-1 capitalize ${STATUS_STYLES[visit.status]}`}>{visit.status}</span>
         </div>
       </div>
+
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-charcoal" data-testid="visit-reward">
+        <span className="text-charcoal-soft">Reward:</span>
+        {reward ? (
+          <>
+            <span className="font-medium">{reward.offer?.title ?? "Unknown offer"}</span>
+            <RewardStatusBadge status={reward.status} />
+          </>
+        ) : (
+          <span className="text-charcoal-soft">None chosen</span>
+        )}
+      </p>
 
       {(visit.staff_notes || visit.cancellation_reason || visit.confirmer) && (
         <p className="mt-2 text-sm text-charcoal-soft">
@@ -110,6 +118,9 @@ export function VisitCard({ visit, canManage }: { visit: VisitView; canManage: b
               </ActionForm>
             </div>
           </details>
+          {canRedeem && rewardChangeable && (
+            <ChangeRewardForm visitId={visit.id} offers={offers} label={reward ? "Change reward" : "Add a reward"} />
+          )}
           <details className="group w-full sm:w-auto sm:min-w-72">
             <summary className="cursor-pointer text-danger underline-offset-4 hover:underline">Cancel visit</summary>
             <div className="mt-3">

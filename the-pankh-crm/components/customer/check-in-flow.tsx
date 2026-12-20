@@ -6,6 +6,7 @@ import { lookupMobileAction, submitCheckInAction } from "@/app/(customer)/check-
 import { Field, FormMessage } from "@/components/forms/field";
 import { Button } from "@/components/shared/button";
 import { MAX_PARTY_SIZE } from "@/lib/constants/customer";
+import { meetsOccasionRule, occasionRequirement, type PublicOffer } from "@/lib/rewards";
 import {
   checkInSchema,
   customerDetailsSchema,
@@ -21,9 +22,10 @@ import {
   type FamilyMemberDraft,
   type PreferencesDraft,
 } from "./extras-editors";
+import { NO_REWARD, RewardPicker } from "./reward-picker";
 import { StepShell } from "./step-shell";
 
-type Step = "mobile" | "details" | "extras" | "returning";
+type Step = "mobile" | "details" | "extras" | "returning" | "reward";
 
 type DetailsDraft = {
   fullName: string;
@@ -43,7 +45,7 @@ function newSubmissionKey(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-export function CheckInFlow() {
+export function CheckInFlow({ offers }: { offers: PublicOffer[] }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [done, setDone] = useState(false);
@@ -66,10 +68,16 @@ export function CheckInFlow() {
   const [preferences, setPreferences] = useState<PreferencesDraft>(EMPTY_PREFERENCES);
   const [consent, setConsent] = useState(false);
   const [returningPartySize, setReturningPartySize] = useState("");
+  // Which form the reward step continues: a new registration or a returning visit.
+  const [origin, setOrigin] = useState<"new" | "returning">("new");
+  const [reward, setReward] = useState(""); // offer id, NO_REWARD, or "" (not chosen)
+  // Offers the server said are not available for this visit.
+  const [refused, setRefused] = useState<Record<string, string>>({});
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();
   const busy = pending || done;
+  const newSteps = offers.length > 0 ? 3 : 2;
   const today = todayInIndia();
 
   function go(next: Step) {
@@ -79,11 +87,12 @@ export function CheckInFlow() {
     window.scrollTo({ top: 0 });
   }
 
-  function finish(visitRef: number, alreadyPending: boolean, isNewCustomer: boolean) {
+  function finish(visitRef: number, alreadyPending: boolean, isNewCustomer: boolean, offerCode?: string) {
     setDone(true);
     const params = new URLSearchParams({ ref: String(visitRef) });
     if (alreadyPending) params.set("pending", "1");
     if (isNewCustomer) params.set("new", "1");
+    if (offerCode && !alreadyPending) params.set("reward", offerCode);
     router.replace(`/thank-you?${params}`);
   }
 
@@ -114,7 +123,13 @@ export function CheckInFlow() {
       setErrors({ partySize: parsed.error.issues[0].message });
       return;
     }
-    send({ kind: "returning", submissionKey, mobile, partySize: parsed.data, website });
+    setOrigin("returning");
+    if (offers.length > 0) go("reward");
+    else send(returningPayload(null));
+  }
+
+  function returningPayload(offerId: string | null) {
+    return { kind: "returning" as const, submissionKey, mobile, partySize: returningPartySize, offerId, website };
   }
 
   // ---- New customer: details -> extras ------------------------------------------
@@ -128,9 +143,8 @@ export function CheckInFlow() {
     go("extras");
   }
 
-  function submitNew(e: React.FormEvent) {
-    e.preventDefault();
-    const payload = {
+  function newPayload(offerId: string | null) {
+    return {
       kind: "new" as const,
       submissionKey,
       mobile,
@@ -138,8 +152,14 @@ export function CheckInFlow() {
       familyMembers: family.filter((m) => m.name.trim() || m.relation || m.birthday),
       preferences,
       consent,
+      offerId,
       website,
     };
+  }
+
+  function submitNew(e: React.FormEvent) {
+    e.preventDefault();
+    const payload = newPayload(null);
     const parsed = checkInSchema.safeParse(payload);
     if (!parsed.success) {
       const errs = fieldErrors(parsed.error);
@@ -148,15 +168,50 @@ export function CheckInFlow() {
       else setFormError("Please check the highlighted fields.");
       return;
     }
-    send(payload);
+    setOrigin("new");
+    if (offers.length > 0) go("reward");
+    else send(payload);
+  }
+
+  // ---- Reward selection (both flows) -------------------------------------------
+  // Occasion offers the new customer cannot use with the dates they entered.
+  const unavailable: Record<string, string> = { ...refused };
+  if (origin === "new") {
+    for (const offer of offers) {
+      if (!meetsOccasionRule(offer, details, today) && !unavailable[offer.id]) {
+        unavailable[offer.id] = occasionRequirement(offer.occasionWindowDays);
+      }
+    }
+  }
+
+  function submitReward(e: React.FormEvent) {
+    e.preventDefault();
+    if (!reward || unavailable[reward]) {
+      setErrors({ reward: "Please choose a reward, or “No reward this time”." });
+      return;
+    }
+    const offerId = reward === NO_REWARD ? null : reward;
+    send(origin === "new" ? newPayload(offerId) : returningPayload(offerId));
   }
 
   function send(payload: Record<string, unknown>) {
     setFormError(undefined);
     startTransition(async () => {
       const result = await submitCheckInAction(payload);
+      const offerId = typeof payload.offerId === "string" ? payload.offerId : null;
       if (result.ok) {
-        finish(result.visitRef, result.alreadyPending, result.isNewCustomer);
+        finish(
+          result.visitRef,
+          result.alreadyPending,
+          result.isNewCustomer,
+          offers.find((o) => o.id === offerId)?.code,
+        );
+        return;
+      }
+      if (result.offerUnavailable && offerId) {
+        setRefused((r) => ({ ...r, [offerId]: "Not available for this visit." }));
+        setReward("");
+        setErrors({ reward: result.error });
         return;
       }
       if (result.registrationRequired) {
@@ -235,7 +290,7 @@ export function CheckInFlow() {
             autoFocus
           />
           <Button type="submit" className="w-full" pending={busy} pendingText="Checking in…">
-            Check in
+            {offers.length > 0 ? "Next" : "Check in"}
           </Button>
         </form>
         {changeNumber}
@@ -246,7 +301,7 @@ export function CheckInFlow() {
   if (step === "details") {
     const set = (patch: Partial<DetailsDraft>) => setDetails((d) => ({ ...d, ...patch }));
     return (
-      <StepShell step={{ current: 1, total: 2 }} title="Welcome to The Pankh" subtitle="Tell us a little about yourself.">
+      <StepShell step={{ current: 1, total: newSteps }} title="Welcome to The Pankh" subtitle="Tell us a little about yourself.">
         <form onSubmit={submitDetails} className="space-y-4" noValidate>
           <FormMessage error={formError} />
           <Field
@@ -315,9 +370,46 @@ export function CheckInFlow() {
     );
   }
 
+  if (step === "reward") {
+    return (
+      <StepShell
+        step={origin === "new" ? { current: 3, total: newSteps } : undefined}
+        title="Choose your reward"
+        subtitle="Pick one reward for today’s visit. Our staff will apply it to your bill."
+      >
+        <form onSubmit={submitReward} className="space-y-5" noValidate>
+          <RewardPicker
+            offers={offers}
+            value={reward}
+            onChange={(v) => {
+              setReward(v);
+              setErrors({});
+            }}
+            unavailable={unavailable}
+            error={errors.reward ?? errors.offerId}
+          />
+          <FormMessage error={errors.reward ? undefined : formError} />
+          <div className="flex gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => go(origin === "new" ? "extras" : "returning")}
+            >
+              Back
+            </Button>
+            <Button type="submit" className="flex-1" pending={busy} pendingText="Checking in…">
+              Complete check-in
+            </Button>
+          </div>
+        </form>
+      </StepShell>
+    );
+  }
+
   // step === "extras"
   return (
-    <StepShell step={{ current: 2, total: 2 }} title="Almost done" subtitle="These details are optional.">
+    <StepShell step={{ current: 2, total: newSteps }} title="Almost done" subtitle="These details are optional.">
       <form onSubmit={submitNew} className="space-y-6" noValidate>
         <FamilyEditor members={family} onChange={setFamily} errors={errors} maxDate={today} />
         <PreferencesEditor value={preferences} onChange={setPreferences} />
@@ -343,7 +435,7 @@ export function CheckInFlow() {
             Back
           </Button>
           <Button type="submit" className="flex-1" pending={busy} pendingText="Checking in…">
-            Complete check-in
+            {offers.length > 0 ? "Next" : "Complete check-in"}
           </Button>
         </div>
       </form>

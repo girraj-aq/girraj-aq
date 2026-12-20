@@ -9,7 +9,8 @@ export type CheckInResult =
       isNewCustomer: boolean;
       isFirstVisit: boolean;
     }
-  | { outcome: "registration_required" };
+  | { outcome: "registration_required" }
+  | { outcome: "offer_unavailable" };
 
 /**
  * Whether a mobile number is registered. Returns nothing else about the
@@ -43,11 +44,13 @@ export async function submitCheckIn(data: CheckInData): Promise<CheckInResult> {
           })),
           p_preferences: data.preferences ?? null,
           p_consent: data.consent,
+          p_offer_id: data.offerId,
         }
       : {
           p_submission_key: data.submissionKey,
           p_mobile: data.mobile,
           p_party_size: data.partySize,
+          p_offer_id: data.offerId,
         };
 
   const { data: result, error } = await supabase.rpc("portal_check_in", args);
@@ -59,7 +62,7 @@ export async function submitCheckIn(data: CheckInData): Promise<CheckInResult> {
     is_new_customer?: boolean;
     is_first_visit?: boolean;
   };
-  if (r.outcome === "registration_required") return { outcome: "registration_required" };
+  if (r.outcome === "registration_required" || r.outcome === "offer_unavailable") return { outcome: r.outcome };
   return {
     outcome: r.outcome,
     visitRef: Number(r.visit_ref),
