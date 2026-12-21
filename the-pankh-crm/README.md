@@ -14,6 +14,8 @@ Customer loyalty and feedback management system for **The Pankh Restaurant & Caf
 
 Current status: **Phases 1 (foundation), 2 (customer portal), 3 (reward system) and 4 (feedback and complaints) are complete.** See [WORK_SUMMARY.md](WORK_SUMMARY.md) for a plain-language summary, [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for the detailed self-check, and [CHANGELOG.md](CHANGELOG.md).
 
+**Put it online for testing (free Supabase + Vercel):** see [DEPLOYMENT.md](DEPLOYMENT.md).
+
 ---
 
 ## Project structure
@@ -56,6 +58,7 @@ supabase/
   config.jsonc             local Supabase stack settings
   migrations/              database schema, RLS and audit (applied in order)
   seed.sql                 the five launch offers
+  deploy/full-setup.sql    all migrations + seed in one file, for the Supabase SQL Editor (`npm run db:bundle`)
 tests/
   unit/                    permissions, validation, env
   integration/             migrations + constraints + RLS on a throw-away PostgreSQL database
