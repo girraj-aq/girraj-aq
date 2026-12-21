@@ -1,7 +1,7 @@
 # The Pankh CRM: Work Summary
 
 _What has been built so far, how it was checked, and what comes next._
-_Date: 20 December 2026 · Version 0.3.0 · Phases 1, 2 and 3 of 6 complete_
+_Date: 21 December 2026 · Version 0.4.0 · Phases 1–4 of 6 complete_
 
 ---
 
@@ -12,17 +12,59 @@ _Date: 20 December 2026 · Version 0.3.0 · Phases 1, 2 and 3 of 6 complete_
 | **1. Project foundation** | Project setup, database, security, admin login, Owner/Manager roles | ✅ **Complete and tested** |
 | **2. Customer portal** | QR welcome page, mobile number entry, registration, family details, returning-customer flow, visit creation, staff confirmation | ✅ **Complete and tested** |
 | **3. Reward system** | Offers management, reward selection, redemption, duplicate prevention | ✅ **Complete and tested** |
-| 4. Feedback & complaints | First-visit feedback, complaints, follow-ups on later visits | Next |
-| 5. Admin dashboard | Statistics, customer database, visit history, birthday calendar, reports, CSV/Excel export, admin users, settings | Not started |
+| **4. Feedback & complaints** | First-visit feedback, complaints, follow-ups on later visits | ✅ **Complete and tested** |
+| 5. Admin dashboard | Statistics, customer database, visit history, birthday calendar, reports, CSV/Excel export, admin users, settings | Next |
 | 6. Testing & launch | Full testing, backups, production deployment, QR code | Not started |
 
-The master plan says to build one phase at a time and test each phase before starting the next. That is why Phases 4–6 are not built yet.
+The master plan says to build one phase at a time and test each phase before starting the next. That is why Phases 5–6 are not built yet.
 
 ---
 
-## 2. What was built in Phase 3: Reward system
+## 2. What was built in Phase 4: Feedback and complaints
 
 ### 2.1 What the customer sees
+- After checking in, the thank-you page has a **"Give feedback"** button. Feedback opens once staff have confirmed the visit at the table, and stays open for 48 hours.
+- **First visit:**
+  - overall rating (required) and "What did you like most?"
+  - optional star ratings for food quality, food taste, ambience, interior and decoration, staff behaviour, service speed, cleanliness, seating, and garden/outdoor area
+  - "What could we improve?" choices and suggestions
+  - an optional **complaint** with its category and details
+- **Later visits:** the registration form is never shown again.
+  - If the customer complained before, they see each earlier complaint by its category and date (for example "Service speed · reported 21 Dec 2026") and answer **Yes, it has improved / Improved partially / No improvement**, with an optional comment.
+  - They can also give a rating, a suggestion or a new complaint.
+
+### 2.2 What the staff see
+- **Complaints page:** lists complaints by status (Open & in progress, Resolved, Closed, All) and by category, with the customer, visit, assigned staff and the customer's latest answer.
+- **One complaint:**
+  - what the customer said
+  - the **improvement history** (every "has it improved?" answer, with its visit and comment)
+  - a form to change the **status**, **assign** a staff member, and write **internal notes** and **resolution details** (required before marking it resolved)
+- **The Owner** also sees the **complete change history**: who changed what, when, and why.
+- If a customer answers **"No improvement"** on a complaint staff marked resolved, it is **reopened automatically**.
+- **Feedback page:** 30-day average ratings (overall and per question), the most requested improvements, and the latest feedback with low ratings highlighted.
+
+### 2.3 Privacy: how this stays safe
+The plan asks to show customers their earlier complaints, but a mobile number alone must never reveal anything. So:
+- Feedback works **only on the phone that did the check-in**. It gets a secret in a protected cookie, and the database stores only a scrambled (hashed) copy.
+- It opens **only after staff confirm the visit** at the table.
+- Earlier complaints are shown by **category and date only**, never the text.
+- Someone who types another person's number on their own phone gets no feedback page at all (tested).
+
+### 2.4 Phase 4 tests
+| Test | Result |
+|---|---|
+| Unit tests (now 62) | ✅ all passed |
+| Database tests (now 114, including 16 new feedback/complaint tests) | ✅ all passed on two PostgreSQL versions |
+| New browser test: feedback, 10 steps (check-in → waits for staff → other phones see nothing → first-visit feedback with a complaint → staff resolve it → next visit "No improvement" → complaint reopened → Owner sees history) | ✅ 10 / 10 |
+| Earlier browser tests re-run: login (10), check-in (11), rewards (14) | ✅ 35 / 35 |
+| Build, type check, code style check | ✅ clean |
+| Screens checked on an Android phone size and on desktop | ✅ |
+
+---
+
+## 3. What was built in Phase 3: Reward system
+
+### 3.1 What the customer sees
 - After their details (new customers) or the number of guests (returning customers), a **"Choose your reward"** screen lists every active offer.
 - Each offer shows:
   - what it is
@@ -34,7 +76,7 @@ The master plan says to build one phase at a time and test each phase before sta
 - The **birthday / anniversary decoration** can only be chosen when a registered birthday or anniversary is within 3 days of the visit (the Owner can change the number of days). For new customers it is greyed out with the reason.
 - The **thank-you page** shows the chosen reward under the visit number.
 
-### 2.2 What the staff see
+### 3.2 What the staff see
 - **Visits page:** every visit shows its reward and status. Staff can **add or change** the reward (with a reason), for example when the guest changes their mind at the table.
 - **Rewards page** (new), the redemption desk:
   - **Ready to redeem**: visits confirmed, reward waiting to be applied.
@@ -49,7 +91,7 @@ The master plan says to build one phase at a time and test each phase before sta
   - **Managers can only view** offers.
   - An offer that has already been used cannot be deleted (so history stays correct), but it can be disabled.
 
-### 2.3 Reward statuses
+### 3.3 Reward statuses
 | Status | Meaning |
 |---|---|
 | **Selected** | Chosen by the customer at check-in; the visit is not yet confirmed |
@@ -58,7 +100,7 @@ The master plan says to build one phase at a time and test each phase before sta
 | **Cancelled** | Cancelled by staff with a reason, or because the visit was cancelled |
 | **Expired** | Not redeemed in time |
 
-### 2.4 Protection built in
+### 3.4 Protection built in
 - **The customer can never mark a reward as redeemed.** The customer side can only *choose* a reward. Redeeming needs a signed-in staff member, and the database itself refuses everyone else, including someone who tries to call it directly over the internet.
 - **One reward per visit**, enforced by the database.
 - **A reward can be redeemed only once.** Even if two staff members press "Redeem" at the same moment, only one succeeds (tested).
@@ -66,7 +108,7 @@ The master plan says to build one phase at a time and test each phase before sta
 - **Not before confirmation:** a reward can only be redeemed after staff confirm the visit. If the visit is cancelled, the reward is cancelled too. A visit whose reward was already redeemed cannot be cancelled.
 - Every change (redeem, cancel, change, expire) is recorded in the audit log with who did it and why.
 
-### 2.5 Phase 3 tests
+### 3.5 Phase 3 tests
 | Test | Result |
 |---|---|
 | Unit tests (now 52) | ✅ all passed |
@@ -78,9 +120,9 @@ The master plan says to build one phase at a time and test each phase before sta
 
 ---
 
-## 3. What was built in Phase 2: Customer portal
+## 4. What was built in Phase 2: Customer portal
 
-### 3.1 What the customer sees (on their phone, after scanning the QR code)
+### 4.1 What the customer sees (on their phone, after scanning the QR code)
 1. **Welcome page:** The Pankh brand and a **Check in** button.
 2. **Mobile number:** typed in any common format (`98765 43210`, `+91 98765 43210`, `098765…`).
 3. **New customer**, 2 short steps:
@@ -89,7 +131,7 @@ The master plan says to build one phase at a time and test each phase before sta
 4. **Returning customer:** "Welcome back!" and only *"How many guests today?"*. They don't fill the registration form again.
 5. **Thank-you page:** a large **visit number** to show the staff.
 
-### 3.2 What the staff see (Admin → **Visits**)
+### 4.2 What the staff see (Admin → **Visits**)
 - A list of check-ins **waiting for confirmation**: customer name, mobile, guests, time, and a "First visit" or "Check-in #n" badge.
 - **Confirm visit:** the guest count can be corrected and a note (e.g. "Table 7") added.
 - **Correct visit:** change the guest count or the time; a reason is required.
@@ -99,7 +141,7 @@ The master plan says to build one phase at a time and test each phase before sta
 
 Every confirm, correction and cancellation is saved in the audit log with the staff member's name and reason.
 
-### 3.3 Protection built in
+### 4.3 Protection built in
 | Risk | Protection |
 |---|---|
 | Someone types another person's number | They see only "Welcome back". **No name or details are ever shown**, and they **cannot change** that customer's profile. The visit still needs staff confirmation. |
@@ -110,7 +152,7 @@ Every confirm, correction and cancellation is saved in the audit log with the st
 | Half-saved data | Profile, family, preferences and visit are saved together in one database transaction: all or nothing. |
 | Privacy | Consent is recorded with a date. Rate-limit records store only scrambled (hashed) values, never raw numbers or IP addresses. |
 
-### 3.4 Phase 2 tests
+### 4.4 Phase 2 tests
 | Test | Result |
 |---|---|
 | Unit tests (mobile formats, names including Hindi, dates, party size, family, consent, staff forms, India time) | **38 / 38 passed** (all phases) |
@@ -120,9 +162,9 @@ Every confirm, correction and cancellation is saved in the audit log with the st
 
 ---
 
-## 4. What was built in Phase 1
+## 5. What was built in Phase 1
 
-### 4.1 The application
+### 5.1 The application
 - A **Next.js 16** project (App Router) using **TypeScript** and **Tailwind CSS**, connected to **Supabase**.
 - **Brand design:** ivory background, warm beige, olive green, dark charcoal and subtle gold. Headings use the elegant Cormorant Garamond font and body text uses Inter. Every page is mobile-first.
 - **Customer welcome page** (`/`): a branded page (extended into the full check-in in Phase 2).
@@ -133,7 +175,7 @@ Every confirm, correction and cancellation is saved in the audit log with the st
   - **Account security page:** for turning on two-step verification.
   - **Sign out.**
 
-### 4.2 Owner and Manager roles
+### 5.2 Owner and Manager roles
 
 | Action | Owner | Manager |
 |---|:-:|:-:|
@@ -153,7 +195,7 @@ Every confirm, correction and cancellation is saved in the audit log with the st
 
 These rules are enforced **twice**: once in the application, and again inside the database. Even if someone bypassed the website and called the database directly, a Manager still could not create an Owner, change offers or read the audit log.
 
-### 4.3 The database (Supabase PostgreSQL)
+### 5.3 The database (Supabase PostgreSQL)
 All **11 tables** from the plan were created:
 
 | Table | Stores |
@@ -191,7 +233,7 @@ All **11 tables** from the plan were created:
 
 > ⚠️ Their minimum bill, validity and terms are starting values. The Owner should review them before launch.
 
-### 4.4 Security
+### 5.4 Security
 | Requirement from the plan | What was done |
 |---|---|
 | No public access to customer data | The public website key has **zero** access to every table. This was tested by calling the database API directly: every request was refused. |
@@ -208,7 +250,7 @@ All **11 tables** from the plan were created:
 
 ---
 
-## 5. How Phase 1 was tested
+## 6. How Phase 1 was tested
 
 | Test | What it checks | Result |
 |---|---|---|
@@ -224,7 +266,7 @@ Supabase's login cookies are readable by page JavaScript by default. That is a r
 
 ---
 
-## 6. Requirements checklist (Phases 1–3)
+## 7. Requirements checklist (Phases 1–4)
 
 ✅ = done and tested · ⏳ = planned for a later phase · ⚠️ = needs the owner's action
 
@@ -249,7 +291,13 @@ Supabase's login cookies are readable by page JavaScript by default. That is a r
 - ✅ Redemption linked to the Visit ID, with date, status and staff ID; duplicate redemption prevented
 - ✅ Reward statuses: Selected, Pending, Redeemed, Cancelled, Expired
 - ✅ The customer can never mark a reward redeemed
-- ⏳ First-visit feedback, complaints and follow-ups: Phase 4
+- ✅ Complete first-visit feedback (all questions in the plan, overall rating 1–5)
+- ✅ Returning visits: earlier unresolved complaints shown with "has it improved?" (Yes / Partially / No)
+- ✅ New suggestions and complaints on any visit
+- ✅ Every follow-up linked to the original complaint and the current visit; duplicates prevented
+- ✅ Complaint ID, customer, visit, category, description, assigned staff, internal notes, resolution, dates, status
+- ✅ Complaint statuses Open / In progress / Resolved / Closed; complete history kept
+- ✅ Manager updates complaint status; Owner sees all complaints and their history
 - ⏳ Dashboard statistics, reports, CSV/Excel export, calendar: Phase 5
 - ⏳ Backups, deployment, QR code: Phase 6
 - ⚠️ **Restaurant logo:** please send the logo file. A text logo is used for now.
@@ -257,22 +305,23 @@ Supabase's login cookies are readable by page JavaScript by default. That is a r
 
 ---
 
-## 7. Files created
+## 8. Files created
 
 ```
 the-pankh-crm/
 ├── app/
-│   ├── (customer)/                  welcome page, check-in flow, thank-you page
+│   ├── (customer)/                  welcome page, check-in flow, thank-you page, feedback page
 │   ├── admin/login/                 staff sign-in page and form
 │   ├── admin/mfa/                   two-step verification code page
-│   └── admin/(protected)/           dashboard, visits, rewards, offers, account security (sign-in required)
+│   └── admin/(protected)/           dashboard, visits, rewards, offers, feedback, complaints, account security (sign-in required)
 ├── components/                      check-in steps, reward picker, visit / reward / offer cards and forms, header, logo, form fields, buttons
 ├── lib/
 │   ├── env.ts                       checks the configuration
 │   ├── supabase/                    database connections and secure cookie settings
 │   ├── auth/                        sign in/out, two-step verification, session checks
 │   ├── permissions/                 Owner / Manager rules
-│   ├── services/                    check-in, offers, rewards and rate limiting (server only)
+│   ├── services/                    check-in, offers, rewards, feedback and rate limiting (server only)
+│   ├── feedback/                    feedback questions, complaint categories and statuses
 │   ├── rewards/                     reward statuses and the birthday/anniversary rule
 │   ├── constants/                   form choices (relations, food, seating …)
 │   └── validation/                  form validation
@@ -291,7 +340,7 @@ the-pankh-crm/
 
 ---
 
-## 8. How to run it
+## 9. How to run it
 
 1. `npm install`
 2. `npx supabase start` (needs Docker; creates the database with all tables and the five offers)
@@ -303,7 +352,7 @@ Full details are in [README.md](README.md).
 
 ---
 
-## 9. What is needed from the restaurant
+## 10. What is needed from the restaurant
 
 1. **Logo file** (PNG or SVG) for the website and the QR code.
 2. **Offer details:** the real minimum bill, validity period and terms for each of the five offers. The Owner can now enter them directly on the **Offers** page, or send them and they will be filled in.

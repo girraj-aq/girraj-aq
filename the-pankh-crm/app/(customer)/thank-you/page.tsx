@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CustomerHeader } from "@/components/customer/customer-header";
 import { formatRupees, redeemWindowLabel } from "@/lib/rewards";
+import { hasFeedbackAccess } from "@/lib/services/feedback";
 import { getActiveOffers } from "@/lib/services/offers";
 
 export const metadata = { title: "Thank you" };
@@ -16,6 +17,7 @@ export default async function ThankYouPage({ searchParams }: PageProps<"/thank-y
     visitRef && typeof reward === "string" && /^[A-Z0-9_]{2,40}$/.test(reward)
       ? (await getActiveOffers()).find((o) => o.code === reward)
       : undefined;
+  const canGiveFeedback = visitRef !== null && pending !== "1" && (await hasFeedbackAccess());
 
   return (
     <>
@@ -48,6 +50,17 @@ export default async function ThankYouPage({ searchParams }: PageProps<"/thank-y
                 ? "Our staff will confirm your visit at your table and apply your reward to the bill."
                 : "Our staff will confirm your visit at your table."}
             </p>
+            {canGiveFeedback && (
+              <div className="mt-6 border-t border-beige pt-5">
+                <p className="text-sm text-charcoal-soft">After your meal, tell us how it was.</p>
+                <Link
+                  href="/feedback"
+                  className="mt-3 inline-block rounded-md border border-olive px-4 py-2.5 text-sm font-medium text-olive-dark hover:bg-olive/5"
+                >
+                  Give feedback
+                </Link>
+              </div>
+            )}
           </>
         ) : (
           <p className="mt-3 text-sm text-charcoal-soft">Please ask our staff for help with your check-in.</p>

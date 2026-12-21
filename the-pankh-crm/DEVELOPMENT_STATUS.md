@@ -1,15 +1,89 @@
 # Development Status
 
-_Last updated: 2026-12-20_
+_Last updated: 2026-12-21_
 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Project foundation: Next.js, TypeScript, Tailwind, Supabase, migrations, admin auth, Owner/Manager permissions | ✅ Complete |
 | 2 | Customer portal: welcome, mobile entry, registration, family details, existing-customer flow, visit creation, staff visit confirmation | ✅ Complete |
 | 3 | Reward system: offers management, reward selection, status, redemption, duplicate prevention | ✅ Complete |
-| 4 | Feedback and complaints: first-visit feedback, complaints, follow-ups, improvement history | ⏳ Next |
-| 5 | Admin dashboard: stats, customers, visit history, offers, complaints, calendar, reports, export, admin users, settings | Not started |
+| 4 | Feedback and complaints: first-visit feedback, complaints, follow-ups, improvement history | ✅ Complete |
+| 5 | Admin dashboard: stats, customers, visit history, offers, complaints, calendar, reports, export, admin users, settings | ⏳ Next |
 | 6 | Testing and launch: full test pass, security, mobile, backups, deployment, QR code | Not started |
+
+---
+
+## Phase 4: Feedback and complaints ✅
+
+### Features completed
+- **Feedback page** (`/feedback`), reached from the "Give feedback" button on the thank-you page. It opens once staff have confirmed the visit and stays open for 48 hours.
+  - **First visit:** the questions listed in §7:
+    - overall rating (1–5, required) and what they liked most
+    - star ratings for food quality, food taste, ambience, interior and decoration, staff behaviour, service speed, cleanliness, seating, and garden/outdoor area
+    - improvement areas (chips) and suggestions
+    - an optional complaint with its category and details
+  - **Returning visit:** the registration form is never shown again.
+    - The customer's earlier complaints that are not closed are listed, and for each one they answer **Yes, it has improved / Improved partially / No improvement**, with an optional comment.
+    - They can also add an optional rating, a suggestion or a new complaint.
+- **Complaints page** (`/admin/complaints`): filter by status (Open & in progress, Resolved, Closed, All) and by category. Each row shows the customer, visit, assignee and latest follow-up answer.
+- **Complaint page** (`/admin/complaints/[id]`):
+  - what the customer said
+  - **improvement history**: every follow-up answer, with its visit and comment
+  - management: status, assigned staff, internal notes, resolution details
+  - for the Owner only, the **complete change history** from the audit log
+- **Feedback page** (`/admin/feedback`): 30-day averages (overall and per question), most requested improvements, and the latest responses with low ratings highlighted.
+- Navigation gains **Feedback** and **Complaints**.
+
+### How the plan's rules are met
+| Rule | How |
+|---|---|
+| Complete first-visit feedback | All 15 items of §7, stored in `feedback` (one per visit, database-enforced) |
+| Returning visits: no full form again | Returning check-in asks only for guests and reward; the feedback page shows only follow-ups and optional extras |
+| Show unresolved previous complaints and ask "has it improved?" | Complaints in *open*, *in progress* or *resolved* status from earlier visits; three answers as in the plan |
+| Every follow-up linked to the original complaint **and** the current visit | `complaint_followups` has composite foreign keys to both; one answer per complaint per visit (unique) |
+| Duplicate complaint follow-ups prevented | Function check plus a unique constraint (both tested) |
+| Customers can submit new suggestions or complaints | On every visit, up to 5 complaints (one per category) |
+| Complaint fields | Unique ID (`complaint_ref`), customer ID, visit ID, category, description, assigned staff, internal notes, resolution details, created date, resolved date, status |
+| Statuses Open / In progress / Resolved / Closed | `admin_update_complaint`. Resolving needs resolution details; reopening clears the resolved/closed stamps. **"No improvement" from the customer reopens a resolved complaint** |
+| Complete complaint history | Every change is written to the append-only audit log (who, when, what, why). The Owner sees it on the complaint page |
+| Manager can update status; Owner views everything | `complaints.manage` for both roles; the audit history is visible to the Owner only (RLS) |
+| Feedback saved in one transaction | `portal_submit_feedback`: feedback, new complaints and follow-ups are saved together or not at all |
+
+### Privacy design: why feedback needs the check-in phone
+The plan asks to *show unresolved previous complaints* to returning customers, but also says a mobile number must never expose private information. Both are met:
+1. At check-in, the phone gets a **random secret in an HTTP-only cookie**. The database stores only its SHA-256 hash. A second phone checking in with the same number while a visit is waiting gets no access.
+2. The feedback page works **only with that cookie, and only after staff confirmed the visit at the table**. The staff confirmation is the "verified by authorized restaurant staff" step the plan requires.
+3. Even then, earlier complaints are shown by **category and date only**, never their text or any other details.
+
+### Database changes (migration `20261220000005_feedback_complaints.sql`)
+- `visits.feedback_token_hash`
+- Private helpers:
+  - `app_private.feedback_window()` (48 h)
+  - `visit_for_token()`
+  - `followup_complaints()`
+- Server-key-only functions:
+  - `portal_set_feedback_token()`, which needs the visit's own submission key
+  - `portal_feedback_context()`
+  - `portal_submit_feedback()`
+- Staff function `admin_update_complaint()`: active admins only, audited.
+
+### Tests executed
+| Suite | Result |
+|---|---|
+| Unit tests (new: feedback vocabulary vs database enums, feedback/complaint/follow-up validation, staff complaint form) | 62 / 62 passed |
+| Database tests: Phases 1–3 + new feedback suite (16 tests) | 114 / 114 passed on PostgreSQL 16 **and** Supabase PostgreSQL 17 |
+| What the new database suite covers | Token required; token can only be set with the visit's submission key; waits for staff confirmation; closed when cancelled or after 48 h; not reachable from the browser; overall rating required; saved once (double submit refused); all-or-nothing; customer recorded in the audit log; follow-ups show category only; follow-ups linked to complaint and visit; "no improvement" reopens; closed, foreign or unknown complaints refused; empty submission refused; duplicate follow-ups refused; status stamps; Owner-only history; strangers, inactive assignees and direct writes refused |
+| Browser test: feedback (10 steps: phone check-in → waits for staff → other phones see nothing → first-visit feedback with complaint → staff see feedback and complaint → resolution required → next visit follow-up "No improvement" → complaint reopened with history → Owner sees full change history) | 10 / 10 passed |
+| Browser tests re-run: admin auth (10), check-in (11), rewards (14) | 35 / 35 passed |
+| Build, typecheck, lint | ✅ clean |
+| Visual check: first-visit and returning feedback forms on Pixel 7; complaint page on desktop | ✅ |
+
+### Decisions and known limits
+- **Feedback is given on the check-in phone.** A guest who checks in on one phone cannot give feedback on another. Staff can still read and act on complaints told to them in person; a staff "add complaint" form can be added in Phase 5 if wanted.
+- **Feedback window:** 48 hours after the visit (one constant in the migration and the cookie lifetime).
+- **Internal notes** are a single text field. Earlier versions are kept in the audit log (visible to the Owner).
+- **Managers** see the current state and the improvement history, but not the raw audit log (Owner only, as in Phase 1).
+- Reports on feedback and complaints (by period, CSV/Excel export) are part of Phase 5.
 
 ---
 

@@ -1,6 +1,7 @@
 "use server";
 
 import { lookupMobile, submitCheckIn } from "@/lib/services/check-in";
+import { issueFeedbackAccess } from "@/lib/services/feedback";
 import { ipBucket, mobileBucket, RATE_LIMITS, withinRateLimit } from "@/lib/services/rate-limit";
 import { checkInSchema, fieldErrors, mobileSchema } from "@/lib/validation/customer";
 
@@ -69,6 +70,15 @@ export async function submitCheckInAction(input: unknown): Promise<CheckInAction
         error: "This reward isn't available for this visit. Please choose another.",
         offerUnavailable: true,
       };
+    }
+    // This phone (and only this phone) may give feedback for the visit.
+    // A check-in from another phone for an already-waiting visit gets nothing.
+    if (result.outcome !== "already_pending") {
+      try {
+        await issueFeedbackAccess(result.visitId, data.submissionKey);
+      } catch (e) {
+        console.error(e instanceof Error ? e.message : e);
+      }
     }
     return {
       ok: true,

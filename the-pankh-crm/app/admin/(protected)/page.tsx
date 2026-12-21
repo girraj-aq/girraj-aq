@@ -33,8 +33,8 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/a
       <section className="rounded-lg border border-beige bg-white p-5">
         <h2 className="font-serif text-xl text-charcoal">Your access</h2>
         <p className="mt-1 text-sm text-charcoal-soft">
-          Visits, rewards and offers are ready. Dashboard statistics, customers, feedback and complaints are added in
-          the next phases.
+          Visits, rewards, offers, feedback and complaints are ready. Dashboard statistics, customers and reports are
+          added in the next phase.
         </p>
         <ul className="mt-4 flex flex-wrap gap-2">
           {permissionsFor(admin.role).map((p) => (

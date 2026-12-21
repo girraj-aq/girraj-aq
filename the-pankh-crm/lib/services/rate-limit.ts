@@ -49,4 +49,5 @@ export const RATE_LIMITS = {
   lookupPerIp: { limit: 30, windowSeconds: 600 },
   checkInPerIp: { limit: 10, windowSeconds: 600 },
   checkInPerMobile: { limit: 5, windowSeconds: 3600 },
+  feedbackPerIp: { limit: 20, windowSeconds: 600 },
 } as const;

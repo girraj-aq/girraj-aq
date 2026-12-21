@@ -5,6 +5,7 @@ import type { CheckInData } from "@/lib/validation/customer";
 export type CheckInResult =
   | {
       outcome: "created" | "duplicate" | "already_pending";
+      visitId: string;
       visitRef: number;
       isNewCustomer: boolean;
       isFirstVisit: boolean;
@@ -58,6 +59,7 @@ export async function submitCheckIn(data: CheckInData): Promise<CheckInResult> {
 
   const r = result as {
     outcome: CheckInResult["outcome"];
+    visit_id?: string;
     visit_ref?: number;
     is_new_customer?: boolean;
     is_first_visit?: boolean;
@@ -65,6 +67,7 @@ export async function submitCheckIn(data: CheckInData): Promise<CheckInResult> {
   if (r.outcome === "registration_required" || r.outcome === "offer_unavailable") return { outcome: r.outcome };
   return {
     outcome: r.outcome,
+    visitId: String(r.visit_id),
     visitRef: Number(r.visit_ref),
     isNewCustomer: Boolean(r.is_new_customer),
     isFirstVisit: Boolean(r.is_first_visit),

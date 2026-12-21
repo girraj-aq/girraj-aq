@@ -11,6 +11,8 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/visits", label: "Visits", permission: "visits.view" },
   { href: "/admin/rewards", label: "Rewards", permission: "offers.view" },
   { href: "/admin/offers", label: "Offers", permission: "offers.view" },
+  { href: "/admin/feedback", label: "Feedback", permission: "feedback.view" },
+  { href: "/admin/complaints", label: "Complaints", permission: "complaints.view" },
   { href: "/admin/security", label: "Account security" },
 ];
 

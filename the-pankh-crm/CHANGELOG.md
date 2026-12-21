@@ -2,6 +2,27 @@
 
 All notable changes to The Pankh CRM. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.4.0] — 2026-12-21 — Phase 4: Feedback and complaints
+
+### Added
+- Customer feedback page (`/feedback`), opened from the thank-you page:
+  - first-visit feedback with all the plan's questions and an optional complaint
+  - on later visits, "has it improved?" for earlier complaints, plus optional rating, suggestions and new complaints
+- Feedback access is tied to the check-in phone (HTTP-only cookie, hashed token) and opens only after staff confirm the visit (48-hour window).
+- Admin pages:
+  - **Complaints**: filters, list, detail with improvement history, update form (status, assignee, internal notes, resolution) and Owner-only change history
+  - **Feedback**: 30-day averages and latest responses
+- Migration `20261220000005_feedback_complaints.sql`:
+  - feedback token
+  - `portal_set_feedback_token`, `portal_feedback_context`, `portal_submit_feedback` (one transaction)
+  - `admin_update_complaint`
+  - "No improvement" reopens a resolved complaint
+- Tests: 10 new unit tests, 16 new database tests and a 10-step feedback browser test.
+
+### Changed
+- The thank-you page offers "Give feedback" on the phone that checked in.
+- Admin navigation gains "Feedback" and "Complaints".
+
 ## [0.3.0] — 2026-12-20 — Phase 3: Reward system
 
 ### Added
