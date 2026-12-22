@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Pankh CRM demo</title>
+<meta name="claude:search" content="A working demo of a restaurant loyalty, reward and feedback system for The Pankh Restaurant & Café. Customers check in with a mobile number, register their family and occasions, pick a reward and leave feedback or complaints; staff confirm visits, redeem rewards, handle complaints and manage offers in an admin panel. Ivory, olive and gold café styling, built for phones. Similar to a restaurant CRM, guest book or loyalty app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#faf7f0,#171813);--card:light-dark(#ffffff,#22241d);--ink:light-dark(#2b2b28,#efeadf);--soft:light-dark(#5a5a54,#b9b4a8);
+--line:light-dark(#e3d9c6,#3a3c33);--beige:light-dark(#ece3d2,#2c2e25);--olive:light-dark(#5b6b3a,#a9bb7c);--olive-d:#46532c;--gold:light-dark(#9a7a42,#d2b07a);--danger:light-dark(#a23b2a,#f08a74);--ok:light-dark(#3f6b2e,#9fd08a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.stat b,.ticket b{font-variant-numeric:lining-nums}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;line-height:1.08;margin:0 0 .4em;font-weight:600}
+h1{font-size:clamp(34px,6vw,50px)}h2{font-size:30px}h3{font-size:22px}
+p{margin:0 0 .8em}a{color:var(--olive)}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:11px 18px;min-height:44px;background:var(--olive-d);color:#fff;font-weight:600}
+button.sec{background:transparent;color:var(--olive);border:1.5px solid var(--olive)}
+button.ghost{background:transparent;color:var(--soft);padding:8px 10px;min-height:40px}
+button.warn{background:transparent;color:var(--danger);border:1.5px solid var(--danger)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,select,textarea{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);min-height:46px}
+textarea{min-height:90px;resize:vertical}
+label{display:block;font-weight:500;margin:0 0 4px}
+.f{margin-bottom:14px}.hint{color:var(--soft);font-size:14px}.err{color:var(--danger);font-size:14px;margin-top:4px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sp{flex:1}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:0 16px}
+.chk{display:flex;gap:8px;align-items:center;font-weight:400;padding:8px 12px;border:1.5px solid var(--line);border-radius:999px;min-height:44px}
+.chk input{width:auto;min-height:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+header{background:var(--olive-d);color:#f5efe1}
+header .in{max-width:1240px;margin:auto;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.brand{font-family:"Cormorant Garamond",serif;font-size:28px;font-weight:700;letter-spacing:.5px}
+.brand small{display:block;font:500 12px Inter,sans-serif;opacity:.8;letter-spacing:0}
+nav{display:flex;gap:6px;margin-left:auto}
+nav a{color:#f5efe1;text-decoration:none;padding:10px 14px;border-radius:999px;font-weight:500}
+nav a[aria-current]{background:#f5efe1;color:var(--olive-d)}
+.status{background:var(--beige);font-size:13px;color:var(--soft)}
+.status .in{max-width:1240px;margin:auto;padding:6px 16px}
+main{max-width:1240px;margin:auto;padding:20px 16px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.narrow{max-width:640px;margin:auto}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-radius:20px;overflow:hidden;background:var(--olive-d);color:#f5efe1;min-height:min(62vh,520px)}
+.hero .tx{padding:clamp(24px,5vw,56px);display:flex;flex-direction:column;justify-content:center}
+.hero .tx p{opacity:.9;font-size:17px}
+.hero .art{background:#3a4524;display:grid;place-items:center}
+.hero .art svg{width:min(80%,340px);height:auto}
+.hero button{background:#f5efe1;color:var(--olive-d);align-self:start;font-size:17px;padding:14px 26px}
+@media(max-width:700px){.hero{grid-template-columns:1fr}.hero .art{order:-1;min-height:200px}.hero .art svg{width:150px}}
+.steps{display:flex;gap:6px;margin-bottom:16px}.steps i{flex:1;height:5px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--olive)}
+.offer{display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;font-weight:400;cursor:pointer}
+.offer input{width:22px;height:22px;min-height:0;margin-top:3px;flex:none}
+.offer:has(input:checked){border-color:var(--olive);background:color-mix(in srgb,var(--olive) 8%,transparent)}
+.offer b{display:block;font-size:17px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--beige);color:var(--ink);white-space:nowrap}
+.tag.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.tag.bad{background:color-mix(in srgb,var(--danger) 15%,transparent);color:var(--danger)}
+.tag.gold{background:color-mix(in srgb,var(--gold) 20%,transparent);color:var(--gold)}
+.ticket{border:2px dashed var(--gold);border-radius:14px;padding:16px;text-align:center;margin:16px 0}
+.ticket b{font-family:"Cormorant Garamond",serif;font-size:28px;display:block}
+.stars{display:flex;gap:2px}
+.stars button{background:transparent;color:var(--line);font-size:28px;padding:0 4px;min-height:44px;min-width:40px;line-height:1}
+.stars button.on{color:var(--gold)}
+.aspect{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:16px}
+.tabs a{flex:none;padding:9px 14px;border-radius:999px;text-decoration:none;color:var(--ink);border:1px solid var(--line);font-weight:500;font-size:15px}
+.tabs a[aria-current]{background:var(--olive-d);color:#fff;border-color:var(--olive-d)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px;margin-bottom:20px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.stat b{display:block;font-family:"Cormorant Garamond",serif;font-size:40px;line-height:1.1;color:var(--olive)}
+.stat span{color:var(--soft);font-size:14px}
+.list{display:grid;gap:12px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.item h3{font-size:21px;margin-bottom:4px}
+.meta{color:var(--soft);font-size:14px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:20px;align-items:start}
+.bar{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.bar i{display:block;height:10px;border-radius:5px;background:var(--gold)}
+.bar s{display:block;background:var(--beige);border-radius:5px;text-decoration:none}
+details summary{cursor:pointer;color:var(--olive);font-weight:500;padding:6px 0;min-height:40px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;max-width:90vw;z-index:9;box-shadow:0 6px 24px #0004}
+.toast:empty{display:none}
+.demo{font-size:13px;color:var(--soft);border-left:3px solid var(--gold);padding:6px 10px;background:var(--beige);border-radius:0 8px 8px 0;margin-bottom:14px}
+.empty{color:var(--soft);padding:20px;text-align:center;border:1px dashed var(--line);border-radius:14px}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+@media(prefers-reduced-motion:no-preference){.card,.item{transition:border-color .2s}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <div class="brand">The Pankh<small>Restaurant &amp; Café · Jaipur</small></div>
+  <nav><a href="#customer" id="nc">Customer</a><a href="#feedback" id="nf">Feedback</a><a href="#staff" id="ns">Staff</a></nav>
+</div></header>
+<div class="status"><div class="in" id="status">Demo version · connecting to the database…</div></div>
+<main id="app"><p>Loading The Pankh demo…</p></main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2));
+const shortRef = p => p + '-' + Math.random().toString(36).slice(2, 7).toUpperCase();
+
+/* ---------- Vocabulary (same as the real app) ---------- */
+const RELATIONS = [['spouse','Spouse'],['child','Child'],['parent','Parent'],['sibling','Brother / Sister'],['grandparent','Grandparent'],['other','Other']];
+const DINING = [['vegetarian','Vegetarian'],['jain','Jain'],['vegan','Vegan'],['eggetarian','Eggetarian'],['non_vegetarian','Non-vegetarian'],['no_preference','No preference']];
+const FOODS = [['north_indian','North Indian'],['rajasthani','Rajasthani'],['south_indian','South Indian'],['chinese','Chinese'],['italian','Italian'],['continental','Continental'],['snacks','Snacks & Starters'],['desserts','Desserts'],['beverages','Beverages & Coffee']];
+const SEATING = [['indoor','Indoor'],['garden','Garden / Outdoor'],['window','Window side'],['family_area','Family area'],['no_preference','No preference']];
+const ASPECTS = [['food_quality','Food quality'],['food_taste','Food taste'],['ambience','Restaurant ambience'],['interior','Interior and decoration'],['staff_behaviour','Staff behaviour'],['service_speed','Service speed'],['cleanliness','Cleanliness'],['seating','Seating arrangement'],['garden_outdoor','Garden and outdoor area']];
+const AREAS = [['food_quality','Food quality'],['food_taste','Food taste'],['ambience','Ambience'],['interior','Interior'],['staff_behaviour','Staff behaviour'],['service_speed','Service speed'],['cleanliness','Cleanliness'],['seating','Seating'],['garden_outdoor','Garden / outdoor'],['billing','Billing'],['other','Something else']];
+const CATS = [['food_quality','Food quality'],['food_taste','Food taste'],['service_speed','Service speed'],['staff_behaviour','Staff behaviour'],['cleanliness','Cleanliness'],['ambience','Ambience'],['seating','Seating'],['garden_outdoor','Garden / outdoor area'],['billing','Billing'],['other','Something else']];
+const FOLLOW = [['improved','Yes, it has improved'],['partially_improved','Improved partially'],['not_improved','No improvement']];
+const CSTAT = [['open','Open'],['in_progress','In progress'],['resolved','Resolved'],['closed','Closed']];
+const RSTAT = {selected:'Waiting for staff to confirm the visit',pending:'Ready to redeem',redeemed:'Redeemed',expired:'Expired',cancelled:'Cancelled'};
+const lab = (list, v) => (list.find(x => x[0] === v) || [v, v])[1];
+const opts = (list, sel, blank) => (blank ? `<option value="">${esc(blank)}</option>` : '') + list.map(([v, l]) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(l)}</option>`).join('');
+const DEMO_PINS = {owner:'1111', manager:'2222'};
+const FEEDBACK_HOURS = 48;
+
+/* ---------- Dates (India time) ---------- */
+const todayIST = () => new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Kolkata'}).format(new Date());
+const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const fmtDate = d => d ? new Date(d.length === 10 ? d + 'T00:00:00Z' : d).toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'numeric', timeZone: d.length === 10 ? 'UTC' : 'Asia/Kolkata'}) : '';
+const fmtTime = d => d ? new Date(d).toLocaleString('en-IN', {day:'numeric', month:'short', hour:'numeric', minute:'2-digit', timeZone:'Asia/Kolkata'}) : '';
+const dayMonth = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', {day:'numeric', month:'long', timeZone:'UTC'});
+const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+function occasionIn(year, date) { const [, m, d] = date.split('-').map(Number); const dd = (m === 2 && d === 29 && !isLeap(year)) ? 28 : d; return `${year}-${String(m).padStart(2,'0')}-${String(dd).padStart(2,'0')}`; }
+const diffDays = (a, b) => Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 864e5);
+/** Days from today to the nearest yearly occurrence of date (negative = just passed). */
+function daysFromOccasion(date, today) {
+  const y = +today.slice(0, 4); let best = null;
+  for (const yy of [y - 1, y, y + 1]) { const n = diffDays(occasionIn(yy, date), today); if (best === null || Math.abs(n) < Math.abs(best)) best = n; }
+  return best;
+}
+const rupees = n => '₹' + Number(n || 0).toLocaleString('en-IN', {maximumFractionDigits: 2});
+function normMobile(v) { let d = String(v || '').replace(/[\s\-().]/g, ''); if (d.startsWith('+91')) d = d.slice(3); else if (d.length === 12 && d.startsWith('91')) d = d.slice(2); else if (d.length === 11 && d.startsWith('0')) d = d.slice(1); return d; }
+const validMobile = m => /^[6-9]\d{9}$/.test(m);
+const validName = n => /^[\p{L}\p{M} .'-]{2,120}$/u.test((n || '').trim());
+
+/* ---------- Store: shared database, or this browser if it is unavailable ---------- */
+const COLS = ['offers','customers','visits','rewards','feedback','complaints'];
+const S = {}; COLS.forEach(c => S[c] = new Map());
+let db = null, mode = 'loading';
+const loaded = new Set();
+const LS = 'pankh-demo-v1';
+const DEFAULT_OFFERS = [
+  ['decoration','DECORATION','Birthday / Anniversary Decoration','Complimentary table decoration for your birthday or anniversary celebration.','Available within 3 days before or after a birthday or anniversary registered with us. Advance notice may be required. One reward per visit. Cannot be combined with other offers.',true,1],
+  ['dessert','DESSERT','Complimentary Dessert','Enjoy a complimentary dessert with your meal.','One dessert per table. Chef\'s choice from the day\'s dessert menu. One reward per visit. Cannot be combined with other offers.',false,2],
+  ['ice-cream','ICE_CREAM','Complimentary Ice Cream','Enjoy a complimentary scoop of ice cream.','One scoop per table. Subject to availability. One reward per visit. Cannot be combined with other offers.',false,3],
+  ['flat-10','FLAT_10','Flat 10% OFF','Flat 10% off on your food bill.','Applicable on food items only, before taxes. Not valid on beverages already discounted. One reward per visit. Cannot be combined with other offers.',false,4],
+  ['welcome-drink','WELCOME_DRINK','Complimentary Welcome Drink','A refreshing welcome drink for your table.','One welcome drink per guest, up to the registered party size. Non-alcoholic. One reward per visit. Cannot be combined with other offers.',false,5],
+].map(([id, code, title, description, terms, occ, order]) => ({id, code, title, description, terms, min_bill:0, redeem_days:1, requires_occasion:occ, window_days:3, active:true, start_date:'', end_date:'', order}));
+
+const all = c => [...S[c].values()];
+const get = (c, id) => S[c].get(id);
+function saveLocal() { try { const o = {}; COLS.forEach(c => o[c] = all(c)); localStorage.setItem(LS, JSON.stringify(o)); } catch {} }
+function startLocal() {
+  mode = 'local';
+  let o = null; try { o = JSON.parse(localStorage.getItem(LS) || 'null'); } catch {}
+  COLS.forEach(c => S[c] = new Map(((o && o[c]) || (c === 'offers' ? DEFAULT_OFFERS : [])).map(x => [x.id, x])));
+  setStatus('Demo version · the shared database is not available here, so data is saved only in this browser.');
+  render();
+}
+async function put(c, obj) {
+  if (mode === 'loading') { toast('Still connecting to the database. Please try again in a moment.'); throw new Error('loading'); }
+  const clean = JSON.parse(JSON.stringify(obj));
+  S[c].set(obj.id, clean);
+  if (mode === 'db') {
+    try { await db.doc(c + '/' + obj.id).set(clean); }
+    catch (e) { try { await new Promise(r => setTimeout(r, 400 + Math.random() * 400)); await db.doc(c + '/' + obj.id).set(clean); } catch (e2) { toast('Could not save: ' + (e2.code || e2.message)); throw e2; } }
+  } else saveLocal();
+}
+async function remove(c, id) { S[c].delete(id); if (mode === 'db') await db.doc(c + '/' + id).delete(); else saveLocal(); }
+
+function setStatus(t) { $('#status').textContent = t; }
+let toastTimer;
+function toast(t) { $('#toast').textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').textContent = '', 4500); }
+
+async function boot() {
+  const slow = setTimeout(() => { if (mode !== 'local' && loaded.size < COLS.length) setStatus('Demo version · still connecting to the shared database…'); }, 10000);
+  let d = null;
+  try { d = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch { d = null; }
+  if (!d) { clearTimeout(slow); startLocal(); return; }
+  db = d; mode = 'db';
+  setStatus('Demo version · connecting to the shared database…');
+  COLS.forEach(c => db.collection(c).onSnapshot(snap => {
+    if (!snap.metadata.fromCache) loaded.add(c);
+    S[c] = new Map(snap.docs.map(x => [x.id, {...x.data(), id: x.id}]));
+    if (loaded.size === COLS.length) { clearTimeout(slow); setStatus('Demo version · data is saved in the demo database and shared across your devices. Use test names and numbers only.'); }
+    scheduleRender();
+  }, e => { clearTimeout(slow); setStatus('Demo version · the database stopped answering (' + (e.code || 'error') + '). Reload the page to reconnect.'); }));
+}
+
+/* ---------- Rules (same as the real app) ---------- */
+const offerAvailable = (o, today) => o && o.active && (!o.start_date || today >= o.start_date) && (!o.end_date || today <= o.end_date);
+const activeOffers = () => all('offers').filter(o => offerAvailable(o, todayIST())).sort((a, b) => (a.order || 0) - (b.order || 0));
+function occasionOk(o, dates, today) {
+  if (!o.requires_occasion) return true;
+  return dates.filter(Boolean).some(d => Math.abs(daysFromOccasion(d, today)) <= (o.window_days ?? 3));
+}
+const visitsOf = cid => all('visits').filter(v => v.customer_id === cid).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+const rewardOf = v => v.reward_id ? get('rewards', v.reward_id) : null;
+const rewardExpired = (r, today) => r.status === 'pending' && r.expires_on && today >= r.expires_on;
+
+/* ---------- Customer check-in ---------- */
+const blankC = () => ({step:'welcome', kind:'', mobile:'', d:{name:'', famCount:'', party:'', bday:'', anniv:''}, fam:[], pref:{dining:'', foods:[], seating:''}, consent:false, offer:'', err:{}, result:null});
+let C = blankC();
+let FB = {visit:'', overall:0, r:{}, areas:[], comment:'', complaints:[], fu:{}, err:'', done:false};
+let staffSel = {customer:'', complaint:'', cstatus:'active', q:''};
+
+function pathSet(obj, path, val) { const k = path.split('.'); let o = obj; while (k.length > 1) o = o[k.shift()]; o[k[0]] = val; }
+function pathGet(obj, path) { return path.split('.').reduce((o, k) => o == null ? o : o[k], obj); }
+const fld = (k, labelText, attrs = '', hint = '') => `<div class="f"><label for="i-${k}">${labelText}</label><input id="i-${k}" data-k="${k}" value="${esc(pathGet(C, k))}" ${attrs}>${hint ? `<div class="hint">${hint}</div>` : ''}${C.err[k] ? `<div class="err">${esc(C.err[k])}</div>` : ''}</div>`;
+const stepBar = (n, of) => `<div class="steps" aria-label="Step ${n} of ${of}">${Array.from({length: of}, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>`;
+const feather = `<svg viewBox="0 0 200 260" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9d3a4"/><stop offset="1" stop-color="#b8955a"/></linearGradient></defs><path d="M100 250 C98 190 96 120 120 20" stroke="#f5efe1" stroke-width="3" fill="none"/><path d="M120 20 C160 40 175 90 160 140 C150 175 125 200 104 215 C88 190 72 150 76 110 C80 70 98 40 120 20Z" fill="url(#g)" opacity=".95"/>${Array.from({length: 11}, (_, i) => { const y = 45 + i * 16; return `<path d="M${117 - i * 1.4} ${y} Q${140 + i} ${y + 4} ${158 - i * 2} ${y + 14}" stroke="#7d6435" stroke-width="1.2" fill="none" opacity=".6"/><path d="M${116 - i * 1.4} ${y + 2} Q${96 - i} ${y + 8} ${82 + i * .5} ${y + 20}" stroke="#7d6435" stroke-width="1.2" fill="none" opacity=".6"/>`; }).join('')}</svg>`;
+
+function custView() {
+  const s = C.step;
+  if (s === 'welcome') return `<section class="hero"><div class="tx"><h1>Welcome to The Pankh</h1><p>Check in for today's visit, choose a reward, and tell us how we did. It takes less than a minute.</p><button data-act="start">Check in</button></div><div class="art">${feather}</div></section>`;
+  let body = '';
+  if (s === 'mobile') body = `<h2>Your mobile number</h2><p class="hint">We use it to recognise you on your next visit. Staff confirm every visit at the counter.</p>${fld('mobile', 'Mobile number', 'inputmode="numeric" autocomplete="tel" maxlength="16" placeholder="98765 43210"')}<div class="row"><button class="ghost" data-act="home">Back</button><span class="sp"></span><button data-act="mobileNext">Continue</button></div>`;
+  if (s === 'returning') body = `${stepBar(1, 2)}<h2>Welcome back!</h2><p>We found your number. How many guests are with you today?</p>${fld('d.party', 'Number of guests', 'type="number" min="1" max="50" inputmode="numeric"')}<div class="row"><button class="ghost" data-act="go" data-to="mobile">Back</button><span class="sp"></span><button data-act="toReward">Next</button></div>`;
+  if (s === 'details') body = `${stepBar(1, 3)}<h2>Tell us about you</h2><p class="hint">First visit? Welcome! Birthday and anniversary let us celebrate with you.</p>
+    ${fld('d.name', 'Full name', 'autocomplete="name" maxlength="120"')}
+    <div class="grid2">${fld('d.famCount', 'People in your family', 'type="number" min="1" max="50" inputmode="numeric"')}${fld('d.party', 'Guests with you today', 'type="number" min="1" max="50" inputmode="numeric"')}
+    ${fld('d.bday', 'Birthday <span class="hint">(optional)</span>', `type="date" max="${todayIST()}"`)}${fld('d.anniv', 'Anniversary <span class="hint">(optional)</span>', `type="date" max="${todayIST()}"`)}</div>
+    <div class="row"><button class="ghost" data-act="go" data-to="mobile">Back</button><span class="sp"></span><button data-act="detailsNext">Next</button></div>`;
+  if (s === 'family') body = `${stepBar(2, 3)}<h2>Family and preferences</h2><p class="hint">All optional. Add family members so we can wish them too.</p>
+    ${C.fam.map((m, i) => `<div class="item" style="margin-bottom:10px"><div class="grid2">
+      <div class="f"><label for="fn${i}">Name</label><input id="fn${i}" data-k="fam.${i}.name" value="${esc(m.name)}" maxlength="120">${C.err['fam.' + i] ? `<div class="err">${esc(C.err['fam.' + i])}</div>` : ''}</div>
+      <div class="f"><label for="fr${i}">Relation</label><select id="fr${i}" data-k="fam.${i}.rel">${opts(RELATIONS, m.rel, 'Choose')}</select></div>
+      <div class="f"><label for="fb${i}">Birthday <span class="hint">(optional)</span></label><input id="fb${i}" type="date" max="${todayIST()}" data-k="fam.${i}.bday" value="${esc(m.bday)}"></div></div>
+      <button class="ghost" data-act="famDel" data-i="${i}">Remove</button></div>`).join('')}
+    ${C.fam.length < 20 ? `<button class="sec" data-act="famAdd">Add family member</button>` : ''}
+    <hr><div class="grid2"><div class="f"><label for="i-pd">Dining preference</label><select id="i-pd" data-k="pref.dining">${opts(DINING, C.pref.dining, 'Choose')}</select></div>
+    <div class="f"><label for="i-ps">Seating preference</label><select id="i-ps" data-k="pref.seating">${opts(SEATING, C.pref.seating, 'Choose')}</select></div></div>
+    <div class="f"><label>Favourite food</label><div class="chips">${FOODS.map(([v, l]) => `<label class="chk"><input type="checkbox" data-multi="pref.foods" value="${v}"${C.pref.foods.includes(v) ? ' checked' : ''}>${esc(l)}</label>`).join('')}</div></div>
+    <hr><label class="chk" style="border-radius:12px"><input type="checkbox" id="i-consent" data-k="consent"${C.consent ? ' checked' : ''}>I agree that The Pankh may save these details to manage my visits, rewards and feedback.</label>${C.err.consent ? `<div class="err">${esc(C.err.consent)}</div>` : ''}
+    <div class="row" style="margin-top:16px"><button class="ghost" data-act="go" data-to="details">Back</button><span class="sp"></span><button data-act="familyNext">Next</button></div>`;
+  if (s === 'reward') {
+    const offers = activeOffers();
+    body = `${stepBar(C.kind === 'new' ? 3 : 2, C.kind === 'new' ? 3 : 2)}<h2>Choose your reward</h2><p class="hint">One reward per visit. Staff will apply it to your bill.</p>
+    ${offers.map(o => `<label class="offer"><input type="radio" name="offer" data-k="offer" value="${esc(o.id)}"${C.offer === o.id ? ' checked' : ''}><span><b>${esc(o.title)}</b>${esc(o.description)}<br><span class="hint">${o.requires_occasion ? `Only within ${esc(o.window_days)} days of a birthday or anniversary registered with us. ` : ''}${o.min_bill > 0 ? `Minimum bill ${rupees(o.min_bill)}. ` : ''}Redeem ${o.redeem_days > 1 ? `within ${esc(o.redeem_days)} days` : 'today'}.</span>
+      <details><summary>Terms</summary><span class="hint">${esc(o.terms)}</span></details></span></label>`).join('') || '<p class="empty">No rewards are running today.</p>'}
+    <label class="offer"><input type="radio" name="offer" data-k="offer" value="none"${C.offer === 'none' ? ' checked' : ''}><span><b>No reward this time</b></span></label>
+    ${C.err.offer ? `<div class="err">${esc(C.err.offer)}</div>` : ''}
+    <div class="row" style="margin-top:12px"><button class="ghost" data-act="go" data-to="${C.kind === 'new' ? 'family' : 'returning'}">Back</button><span class="sp"></span><button data-act="submit" id="submitBtn">Check in</button></div>`;
+  }
+  if (s === 'thanks') {
+    const r = C.result || {};
+    body = `<h2>Thank you${r.name ? ', ' + esc(r.name.split(' ')[0]) : ''}!</h2>
+      ${r.outcome === 'already_pending' ? `<p>You have already checked in today. Please show this screen at the counter so our staff can confirm your visit.</p>` : r.outcome === 'duplicate' ? `<p>Your visit today is already confirmed. Enjoy your meal!</p>` : `<p>Please show this screen at the counter. Our staff will confirm your visit.</p>`}
+      ${r.reward ? `<div class="ticket"><span class="hint">Your reward</span><b>${esc(r.reward)}</b><span class="hint">Applied by staff after your visit is confirmed</span></div>` : ''}
+      <p>Once staff confirm your visit, you can share feedback from this phone for ${FEEDBACK_HOURS} hours.</p>
+      <div class="row"><a href="#feedback"><button>Give feedback</button></a><span class="sp"></span><button class="sec" data-act="home">Done</button></div>`;
+  }
+  return `<div class="narrow"><div class="card">${body}</div><p class="demo" style="margin-top:14px">Demo: use test names and numbers. Mobile entry is not a login: returning visits are confirmed by staff, and no personal details are shown on this screen.</p></div>`;
+}
+
+function custAct(act, el) {
+  const today = todayIST();
+  C.err = {};
+  if (act === 'start') { C = blankC(); C.step = 'mobile'; }
+  else if (act === 'home') { C = blankC(); }
+  else if (act === 'go') C.step = el.dataset.to;
+  else if (act === 'mobileNext') {
+    const m = normMobile(C.mobile);
+    if (!validMobile(m)) C.err.mobile = 'Enter a valid 10-digit mobile number';
+    else { C.mobile = m; if (get('customers', 'm' + m)) { C.kind = 'returning'; C.step = 'returning'; } else { C.kind = 'new'; C.step = 'details'; } }
+  }
+  else if (act === 'toReward') { const p = +C.d.party; if (!Number.isInteger(p) || p < 1 || p > 50) C.err['d.party'] = 'Enter 1 to 50 guests'; else C.step = 'reward'; }
+  else if (act === 'detailsNext') {
+    const d = C.d;
+    if (!validName(d.name)) C.err['d.name'] = 'Please enter your full name (letters only)';
+    if (!(+d.famCount >= 1 && +d.famCount <= 50 && Number.isInteger(+d.famCount))) C.err['d.famCount'] = 'Enter 1 to 50';
+    if (!(+d.party >= 1 && +d.party <= 50 && Number.isInteger(+d.party))) C.err['d.party'] = 'Enter 1 to 50 guests';
+    if (d.bday && d.bday > today) C.err['d.bday'] = 'Birthday cannot be in the future';
+    if (d.anniv && d.anniv > today) C.err['d.anniv'] = 'Anniversary cannot be in the future';
+    if (!Object.keys(C.err).length) C.step = 'family';
+  }
+  else if (act === 'famAdd') C.fam.push({name:'', rel:'', bday:''});
+  else if (act === 'famDel') C.fam.splice(+el.dataset.i, 1);
+  else if (act === 'familyNext') {
+    C.fam = C.fam.filter(m => m.name.trim() || m.rel || m.bday);
+    C.fam.forEach((m, i) => { if (!validName(m.name)) C.err['fam.' + i] = 'Enter a name'; });
+    if (!C.consent) C.err.consent = 'Please agree so we can save your details';
+    if (!Object.keys(C.err).length) C.step = 'reward';
+  }
+  else if (act === 'submit') { submitCheckIn(); return; }
+  render(); focusFirst();
+}
+
+let busy = false;
+async function submitCheckIn() {
+  if (busy) return;
+  const today = todayIST();
+  if (!C.offer) { C.err.offer = 'Please choose a reward, or "No reward this time"'; render(); return; }
+  const offer = C.offer === 'none' ? null : get('offers', C.offer);
+  if (C.offer !== 'none' && !offerAvailable(offer, today)) { C.err.offer = 'This reward is no longer available. Please choose another.'; render(); return; }
+  let cust = get('customers', 'm' + C.mobile);
+  const dates = cust ? [cust.birthday, cust.anniversary] : [C.d.bday, C.d.anniv];
+  if (offer && !occasionOk(offer, dates, today)) { C.err.offer = `This reward is only for a birthday or anniversary within ${offer.window_days} days, registered with us. Please choose another.`; render(); return; }
+  busy = true; const btn = $('#submitBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Checking in…'; }
+  try {
+    const now = new Date().toISOString();
+    if (cust) {
+      const live = visitsOf(cust.id).filter(v => v.date === today && v.status !== 'cancelled');
+      const pend = live.find(v => v.status === 'pending'), conf = live.find(v => v.status === 'confirmed');
+      if (pend || conf) {
+        const v = pend || conf, r = rewardOf(v);
+        C.result = {outcome: pend ? 'already_pending' : 'duplicate', name: cust.name, reward: r && r.status !== 'cancelled' ? r.offer_title : ''};
+        try { localStorage.setItem('pankh-fb', v.id); } catch {}
+        C.step = 'thanks'; return;
+      }
+    } else {
+      cust = {id: 'm' + C.mobile, mobile: C.mobile, name: C.d.name.trim().replace(/\s+/g, ' '), family_count: +C.d.famCount, birthday: C.d.bday || '', anniversary: C.d.anniv || '',
+        family: C.fam.map(m => ({name: m.name.trim(), rel: m.rel, bday: m.bday || ''})), pref: {...C.pref}, consent_at: now, created_at: now, visit_count: 0, last_visit: ''};
+      await put('customers', cust);
+    }
+    const first = !visitsOf(cust.id).some(v => v.status === 'confirmed');
+    const visit = {id: uid(), customer_id: cust.id, date: today, created_at: now, party_size: +C.d.party, status: 'pending', first_visit: first, reward_id: '', feedback_status: 'none'};
+    if (offer) {
+      const r = {id: uid(), visit_id: visit.id, customer_id: cust.id, offer_id: offer.id, offer_code: offer.code, offer_title: offer.title, min_bill: offer.min_bill || 0, redeem_days: offer.redeem_days || 1, status: 'selected', created_at: now, history: [{at: now, by: 'customer', text: 'Reward chosen at check-in'}]};
+      visit.reward_id = r.id;
+      await put('rewards', r);
+    }
+    await put('visits', visit);
+    try { localStorage.setItem('pankh-fb', visit.id); } catch {}
+    C.result = {outcome: 'checked_in', name: cust.name, reward: offer ? offer.title : ''};
+    C.step = 'thanks';
+  } catch (e) { if (e.message !== 'loading') toast('Check-in failed. Please try again.'); }
+  finally { busy = false; render(); }
+}
+
+/* ---------- Feedback ---------- */
+function followupsFor(visit) {
+  return all('complaints').filter(c => c.customer_id === visit.customer_id && c.visit_id !== visit.id && ['open','in_progress','resolved'].includes(c.status) && !(c.followups || []).some(f => f.visit_id === visit.id))
+    .sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
+}
+function fbState() {
+  let id = ''; try { id = localStorage.getItem('pankh-fb') || ''; } catch {}
+  const v = id && get('visits', id);
+  if (!v) return {state: 'invalid'};
+  if (v.status === 'cancelled') return {state: 'cancelled'};
+  if (v.status === 'pending') return {state: 'awaiting'};
+  if (v.feedback_status === 'submitted') return {state: 'submitted'};
+  if (Date.now() - Date.parse(v.confirmed_at) > FEEDBACK_HOURS * 3600e3) return {state: 'closed'};
+  return {state: 'ready', v};
+}
+const starRow = (key, val, name) => `<div class="stars" role="group" aria-label="${esc(name)}">${[1,2,3,4,5].map(n => `<button type="button" class="${n <= val ? 'on' : ''}" data-act="star" data-key="${key}" data-v="${n}" aria-label="${n} star${n > 1 ? 's' : ''}" aria-pressed="${n <= val}">★</button>`).join('')}</div>`;
+function fbView() {
+  const st = fbState();
+  const msg = {invalid: ['Feedback opens after check-in', 'Please check in from this phone first. Feedback is only available on the phone used for check-in.'],
+    cancelled: ['This visit was cancelled', 'Feedback is not available for a cancelled visit.'],
+    awaiting: ['Waiting for staff', 'Our staff have not confirmed your visit yet. Feedback opens once they do.'],
+    submitted: ['Thank you for your feedback!', 'We read every response. If you raised a complaint, our team will follow it up.'],
+    closed: ['Feedback is closed', `Feedback can be given within ${FEEDBACK_HOURS} hours of a visit.`]}[st.state];
+  if (msg) return `<div class="narrow"><div class="card"><h2>${msg[0]}</h2><p>${msg[1]}</p><div class="row">${st.state === 'awaiting' ? '<button data-act="fbRefresh">Check again</button>' : ''}<a href="#customer"><button class="sec">Back to check-in</button></a></div></div></div>`;
+  const v = st.v;
+  if (FB.visit !== v.id) FB = {visit: v.id, overall: 0, r: {}, areas: [], comment: '', complaints: [], fu: {}, err: '', done: false};
+  const fus = followupsFor(v);
+  return `<div class="narrow"><div class="card">
+    <h2>How was your visit?</h2><p class="hint">${v.first_visit ? 'Your first visit with us. We would love to know how it went.' : 'Thank you for coming back.'}</p>
+    ${fus.length ? `<h3>Your earlier complaint${fus.length > 1 ? 's' : ''}</h3><p class="hint">Has this improved?</p>${fus.map(c => `<div class="item" style="margin-bottom:10px"><b>${esc(lab(CATS, c.category))}</b> <span class="meta">· raised ${esc(fmtDate(c.created_at))}</span>
+      <div class="chips" style="margin-top:8px">${FOLLOW.map(([val, l]) => `<label class="chk"><input type="radio" name="fu-${esc(c.id)}" data-fu="${esc(c.id)}" value="${val}"${FB.fu[c.id]?.r === val ? ' checked' : ''}>${esc(l)}</label>`).join('')}</div>
+      <div class="f" style="margin-top:8px"><label for="fuc-${esc(c.id)}">Comment <span class="hint">(optional)</span></label><input id="fuc-${esc(c.id)}" data-fuc="${esc(c.id)}" maxlength="500" value="${esc(FB.fu[c.id]?.c || '')}"></div></div>`).join('')}<hr>` : ''}
+    <div class="f"><label>Overall experience${v.first_visit ? '' : ' <span class="hint">(needed if you rate anything)</span>'}</label>${starRow('overall', FB.overall, 'Overall experience')}</div>
+    <details${Object.keys(FB.r).length ? ' open' : ''}><summary>Rate the details (optional)</summary>${ASPECTS.map(([k, l]) => `<div class="aspect"><span>${esc(l)}</span>${starRow('r.' + k, FB.r[k] || 0, l)}</div>`).join('')}</details>
+    <div class="f" style="margin-top:12px"><label>What could we improve? <span class="hint">(optional)</span></label><div class="chips">${AREAS.map(([val, l]) => `<label class="chk"><input type="checkbox" data-area value="${val}"${FB.areas.includes(val) ? ' checked' : ''}>${esc(l)}</label>`).join('')}</div></div>
+    <div class="f"><label for="fbc">Anything else? <span class="hint">(optional)</span></label><textarea id="fbc" data-fbc maxlength="2000">${esc(FB.comment)}</textarea></div>
+    <hr><h3>Something went wrong?</h3><p class="hint">Raise a complaint and our team will follow it up.</p>
+    ${FB.complaints.map((c, i) => `<div class="item" style="margin-bottom:10px"><div class="f"><label for="cc${i}">Category</label><select id="cc${i}" data-cc="${i}" data-field="category">${opts(CATS, c.category, 'Choose')}</select></div>
+      <div class="f"><label for="cd${i}">What happened?</label><textarea id="cd${i}" data-cc="${i}" data-field="details" maxlength="2000">${esc(c.details)}</textarea></div><button class="ghost" data-act="cDel" data-i="${i}">Remove</button></div>`).join('')}
+    ${FB.complaints.length < 5 ? '<button class="sec" data-act="cAdd">Add a complaint</button>' : ''}
+    ${FB.err ? `<p class="err" style="margin-top:12px">${esc(FB.err)}</p>` : ''}
+    <div class="row" style="margin-top:18px"><span class="sp"></span><button data-act="fbSubmit" id="fbBtn">Send feedback</button></div>
+  </div></div>`;
+}
+async function fbSubmit() {
+  if (busy) return;
+  const st = fbState(); if (st.state !== 'ready') { render(); return; }
+  const v = st.v, fus = followupsFor(v);
+  const hasRatings = Object.keys(FB.r).length > 0, gaveFeedback = FB.overall || hasRatings || FB.areas.length || FB.comment.trim();
+  const comps = FB.complaints.filter(c => c.category || c.details.trim());
+  const fuList = Object.entries(FB.fu).filter(([id, f]) => f.r && fus.some(c => c.id === id));
+  FB.err = '';
+  if (comps.some(c => !c.category || c.details.trim().length < 5)) FB.err = 'For each complaint, choose a category and describe what happened (at least 5 characters).';
+  else if (!FB.overall && (gaveFeedback || v.first_visit)) FB.err = 'Please give an overall rating.';
+  else if (!gaveFeedback && !comps.length && !fuList.length) FB.err = 'Please rate your visit, raise a complaint or answer the follow-up before sending.';
+  if (FB.err) { render(); return; }
+  busy = true; const btn = $('#fbBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+  try {
+    const now = new Date().toISOString();
+    if (gaveFeedback || v.first_visit) await put('feedback', {id: v.id, visit_id: v.id, customer_id: v.customer_id, first_visit: !!v.first_visit, overall: FB.overall, ratings: {...FB.r}, areas: [...FB.areas], comment: FB.comment.trim(), created_at: now});
+    for (const c of comps) await put('complaints', {id: uid(), ref: shortRef('C'), customer_id: v.customer_id, visit_id: v.id, category: c.category, details: c.details.trim(), status: 'open', assigned_to: '', notes: '', resolution: '', created_at: now, updated_at: now, followups: [], history: [{at: now, by: 'customer', text: 'Complaint raised'}]});
+    for (const [id, f] of fuList) {
+      const c = {...get('complaints', id)}; c.followups = [...(c.followups || []), {visit_id: v.id, response: f.r, comment: (f.c || '').trim(), at: now}];
+      c.history = [...(c.history || []), {at: now, by: 'customer', text: 'Follow-up: ' + lab(FOLLOW, f.r)}];
+      if (f.r === 'not_improved' && c.status === 'resolved') { c.status = 'open'; c.resolved_at = ''; c.history.push({at: now, by: 'system', text: 'Reopened: customer reported no improvement'}); }
+      c.updated_at = now; await put('complaints', c);
+    }
+    await put('visits', {...v, feedback_status: 'submitted', feedback_at: now});
+    toast('Thank you! Your feedback was sent.');
+  } catch (e) { if (e.message !== 'loading') toast('Could not send feedback. Please try again.'); }
+  finally { busy = false; render(); window.scrollTo(0, 0); }
+}
+
+/* ---------- Staff ---------- */
+let role = ''; try { role = sessionStorage.getItem('pankh-role') || ''; } catch {}
+const can = p => role === 'owner' || (role === 'manager' && !['offers.manage','history.view'].includes(p));
+const STAFF_TABS = [['staff','Dashboard'],['staff-visits','Visits'],['staff-rewards','Rewards'],['staff-customers','Customers'],['staff-feedback','Feedback'],['staff-complaints','Complaints'],['staff-calendar','Calendar'],['staff-offers','Offers']];
+const custName = id => get('customers', id)?.name || 'Customer';
+const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
+
+function staffView(r) {
+  if (!role) return `<div class="narrow"><div class="card"><h2>Staff login</h2>
+    <p class="demo">Demo login. The real app uses each staff member's own email and password, with two-step verification. Demo PINs: Owner <b>1111</b>, Manager <b>2222</b>.</p>
+    <form data-form="login"><div class="f"><label for="lr">Role</label><select id="lr" name="role"><option value="owner">Owner</option><option value="manager">Manager</option></select></div>
+    <div class="f"><label for="lp">PIN</label><input id="lp" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div>
+    <button>Log in</button></form></div></div>`;
+  const tabs = `<div class="row" style="margin-bottom:8px"><span class="tag gold">${role === 'owner' ? 'Owner' : 'Manager'}</span><span class="sp"></span><button class="ghost" data-act="logout">Log out</button></div>
+    <div class="tabs">${STAFF_TABS.map(([h, l]) => `<a href="#${h}"${h === r ? ' aria-current="page"' : ''}>${l}${h === 'staff-visits' ? countBadge(all('visits').filter(v => v.status === 'pending').length) : h === 'staff-complaints' ? countBadge(all('complaints').filter(c => ['open','in_progress'].includes(c.status)).length) : ''}</a>`).join('')}</div>`;
+  const view = {staff: dash, 'staff-visits': visitsTab, 'staff-rewards': rewardsTab, 'staff-customers': customersTab, 'staff-feedback': feedbackTab, 'staff-complaints': complaintsTab, 'staff-calendar': calendarTab, 'staff-offers': offersTab}[r] || dash;
+  return tabs + view();
+}
+const countBadge = n => n ? ` <span class="tag bad">${n}</span>` : '';
+
+function upcoming(days) {
+  const today = todayIST(), out = [];
+  for (const c of all('customers')) {
+    const add = (date, what, who) => { if (!date) return; const n = daysFromOccasion(date, today); if (n >= 0 && n <= days) out.push({n, date, what, who, cid: c.id}); };
+    add(c.birthday, 'Birthday', c.name); add(c.anniversary, 'Anniversary', c.name);
+    (c.family || []).forEach(m => add(m.bday, 'Birthday', `${m.name} (${lab(RELATIONS, m.rel) || 'family'} of ${c.name})`));
+  }
+  return out.sort((a, b) => a.n - b.n);
+}
+const occItem = o => `<div class="item"><div class="row"><b>${esc(o.who)}</b><span class="sp"></span><span class="tag ${o.n === 0 ? 'gold' : ''}">${o.n === 0 ? 'Today' : o.n === 1 ? 'Tomorrow' : 'In ' + o.n + ' days'}</span></div><span class="meta">${esc(o.what)} · ${esc(dayMonth(o.date))}</span></div>`;
+
+function dash() {
+  const today = todayIST(), visits = all('visits');
+  const fb30 = all('feedback').filter(f => f.overall && Date.now() - Date.parse(f.created_at) < 30 * 864e5);
+  const tiles = [[visits.filter(v => v.date === today && v.status !== 'cancelled').length, 'Check-ins today'], [visits.filter(v => v.status === 'pending').length, 'Waiting for confirmation'],
+    [all('rewards').filter(r => r.status === 'pending' && !rewardExpired(r, today)).length, 'Rewards ready to redeem'], [all('complaints').filter(c => ['open','in_progress'].includes(c.status)).length, 'Open complaints'],
+    [fb30.length ? avg(fb30.map(f => f.overall)).toFixed(1) + '★' : '–', 'Average rating, 30 days'], [all('customers').length, 'Customers']];
+  const occ = upcoming(7), open = all('complaints').filter(c => ['open','in_progress'].includes(c.status)).sort((a, b) => (a.created_at || '').localeCompare(b.created_at || '')).slice(0, 5);
+  return `<h1>Today at The Pankh</h1><div class="stats">${tiles.map(([n, l]) => `<div class="stat"><b>${esc(n)}</b><span>${esc(l)}</span></div>`).join('')}</div>
+  <div class="cols"><section><h3>Birthdays and anniversaries, next 7 days</h3><div class="list">${occ.map(occItem).join('') || '<p class="empty">None in the next 7 days.</p>'}</div></section>
+  <section><h3>Oldest open complaints</h3><div class="list">${open.map(complaintItem).join('') || '<p class="empty">No open complaints.</p>'}</div></section></div>`;
+}
+
+function visitItem(v) {
+  const c = get('customers', v.customer_id), r = rewardOf(v);
+  return `<div class="item"><div class="row"><h3>${esc(c?.name || 'Customer')}</h3>${v.first_visit ? '<span class="tag gold">First visit</span>' : ''}<span class="sp"></span><span class="tag ${v.status === 'confirmed' ? 'ok' : v.status === 'cancelled' ? 'bad' : ''}">${esc(v.status === 'pending' ? 'Waiting' : v.status === 'confirmed' ? 'Confirmed' : 'Cancelled')}</span></div>
+    <div class="meta">${esc(c?.mobile || '')} · ${esc(v.party_size)} guest${v.party_size > 1 ? 's' : ''} · ${esc(fmtTime(v.created_at))}${v.cancel_reason ? ' · Reason: ' + esc(v.cancel_reason) : ''}</div>
+    <div style="margin:6px 0">Reward: ${r ? `<b>${esc(r.offer_title)}</b> <span class="tag">${esc(RSTAT[r.status])}</span>` : '<span class="meta">None chosen</span>'}</div>
+    ${v.status === 'pending' ? `<div class="row"><button data-act="vConfirm" data-id="${esc(v.id)}">Confirm visit</button>
+      <details><summary>Cancel visit</summary><form data-form="vCancel" data-id="${esc(v.id)}" class="row"><input name="reason" placeholder="Reason" maxlength="300" aria-label="Reason for cancelling" style="width:auto;flex:1"><button class="warn">Cancel visit</button></form></details></div>` : ''}
+    ${v.status !== 'cancelled' && (!r || ['selected','pending'].includes(r.status)) ? `<details><summary>Change reward</summary><form data-form="vReward" data-id="${esc(v.id)}"><div class="grid2"><div class="f"><label>New reward</label><select name="offer">${opts(all('offers').filter(o => o.active).map(o => [o.id, o.title]), r?.offer_id, 'No reward')}</select></div>
+      <div class="f"><label>Reason</label><input name="reason" maxlength="300" required></div></div><button class="sec">Save reward</button></form></details>` : ''}</div>`;
+}
+function visitsTab() {
+  const today = todayIST(), vs = all('visits').sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+  const pend = vs.filter(v => v.status === 'pending'), done = vs.filter(v => v.status !== 'pending' && v.date === today);
+  return `<h2>Visits</h2><p class="hint">Check the guest at the counter before confirming. Confirming makes their reward ready and opens feedback on their phone.</p>
+  <h3>Waiting for confirmation</h3><div class="list">${pend.map(visitItem).join('') || '<p class="empty">No one is waiting.</p>'}</div>
+  <h3 style="margin-top:22px">Earlier today</h3><div class="list">${done.map(visitItem).join('') || '<p class="empty">No confirmed or cancelled visits today.</p>'}</div>`;
+}
+async function confirmVisit(id) {
+  const v = get('visits', id); if (!v || v.status !== 'pending') return;
+  const now = new Date().toISOString(), today = todayIST();
+  const r = rewardOf(v);
+  if (r && r.status === 'selected') {
+    const n = r.redeem_days || 1;
+    await put('rewards', {...r, status: 'pending', last_day: addDays(today, n - 1), expires_on: addDays(today, n), history: [...(r.history || []), {at: now, by: role, text: 'Visit confirmed: ready to redeem'}]});
+  }
+  await put('visits', {...v, status: 'confirmed', confirmed_at: now, confirmed_by: role});
+  const c = get('customers', v.customer_id); if (c) await put('customers', {...c, visit_count: (c.visit_count || 0) + 1, last_visit: v.date});
+  toast('Visit confirmed.');
+}
+async function cancelVisit(id, reason) {
+  const v = get('visits', id); if (!v || v.status !== 'pending') return;
+  if (!reason.trim()) { toast('Please give a reason.'); return; }
+  const now = new Date().toISOString(), r = rewardOf(v);
+  if (r && r.status === 'redeemed') { toast('This reward is already redeemed.'); return; }
+  if (r && ['selected','pending'].includes(r.status)) await put('rewards', {...r, status: 'cancelled', cancel_reason: 'Visit cancelled', history: [...(r.history || []), {at: now, by: role, text: 'Cancelled with the visit'}]});
+  await put('visits', {...v, status: 'cancelled', cancel_reason: reason.trim(), cancelled_at: now, cancelled_by: role});
+  toast('Visit cancelled.');
+}
+async function changeReward(id, offerId, reason) {
+  const v = get('visits', id); if (!v) return;
+  if (!reason.trim()) { toast('Please give a reason.'); return; }
+  const now = new Date().toISOString(), today = todayIST(), old = rewardOf(v);
+  if (old && !['selected','pending'].includes(old.status)) { toast('This reward can no longer be changed.'); return; }
+  if (old && old.offer_id === offerId) { toast('That reward is already chosen.'); return; }
+  if (old) await put('rewards', {...old, status: 'cancelled', cancel_reason: 'Changed by staff: ' + reason.trim(), history: [...(old.history || []), {at: now, by: role, text: 'Replaced: ' + reason.trim()}]});
+  let rid = '';
+  if (offerId) {
+    const o = get('offers', offerId); if (!o) return;
+    const confirmed = v.status === 'confirmed', n = o.redeem_days || 1;
+    const r = {id: uid(), visit_id: v.id, customer_id: v.customer_id, offer_id: o.id, offer_code: o.code, offer_title: o.title, min_bill: o.min_bill || 0, redeem_days: n, status: confirmed ? 'pending' : 'selected', created_at: now, history: [{at: now, by: role, text: 'Set by staff: ' + reason.trim()}]};
+    if (confirmed) { r.last_day = addDays(today, n - 1); r.expires_on = addDays(today, n); }
+    await put('rewards', r); rid = r.id;
+  }
+  await put('visits', {...v, reward_id: rid});
+  toast('Reward updated.');
+}
+
+function rewardsTab() {
+  const today = todayIST(), rs = all('rewards').sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+  const ready = rs.filter(r => r.status === 'pending' && !rewardExpired(r, today)), rest = rs.filter(r => ['redeemed','expired','cancelled'].includes(r.status) || rewardExpired(r, today)).slice(0, 30);
+  return `<h2>Rewards</h2><p class="hint">Only staff can mark a reward as redeemed. Rewards not redeemed in time expire automatically.</p>
+  <h3>Ready to redeem</h3><div class="list">${ready.map(r => `<div class="item"><div class="row"><h3>${esc(r.offer_title)}</h3><span class="sp"></span><span class="tag ok">Ready</span></div>
+    <div class="meta">${esc(custName(r.customer_id))} · ${esc(get('customers', r.customer_id)?.mobile || '')} · Redeem by the end of ${esc(fmtDate(r.last_day))}${r.min_bill > 0 ? ' · Minimum bill ' + rupees(r.min_bill) : ''}</div>
+    <form data-form="redeem" data-id="${esc(r.id)}" class="row" style="margin-top:8px"><input name="bill" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Bill amount (₹)" aria-label="Bill amount in rupees" required style="width:auto;flex:1"><button>Redeem</button></form>
+    <details><summary>Cancel reward</summary><form data-form="rCancel" data-id="${esc(r.id)}" class="row"><input name="reason" placeholder="Reason" maxlength="300" aria-label="Reason" style="width:auto;flex:1"><button class="warn">Cancel reward</button></form></details></div>`).join('') || '<p class="empty">No rewards waiting.</p>'}</div>
+  <h3 style="margin-top:22px">History</h3><div class="list">${rest.map(r => { const st = rewardExpired(r, today) ? 'expired' : r.status; return `<div class="item"><div class="row"><b>${esc(r.offer_title)}</b><span class="sp"></span><span class="tag ${st === 'redeemed' ? 'ok' : 'bad'}">${esc(RSTAT[st])}</span></div>
+    <div class="meta">${esc(custName(r.customer_id))}${r.status === 'redeemed' ? ` · Bill ${rupees(r.bill)} · ${esc(fmtTime(r.redeemed_at))} by ${esc(r.redeemed_by)}` : ''}${r.cancel_reason ? ' · ' + esc(r.cancel_reason) : ''}</div></div>`; }).join('') || '<p class="empty">Nothing yet.</p>'}</div>`;
+}
+async function expireRewards() {
+  const today = todayIST(), now = new Date().toISOString();
+  for (const r of all('rewards').filter(r => rewardExpired(r, today))) await put('rewards', {...r, status: 'expired', history: [...(r.history || []), {at: now, by: 'system', text: 'Redeem window ended'}]});
+}
+async function redeem(id, billStr) {
+  const r = get('rewards', id), today = todayIST(), bill = Number(billStr);
+  if (!r || r.status !== 'pending') { toast('This reward is not ready to redeem.'); return; }
+  if (rewardExpired(r, today)) { toast('This reward has expired.'); await expireRewards(); return; }
+  if (!(bill >= 0) || billStr === '') { toast('Enter the bill amount.'); return; }
+  if (bill < (r.min_bill || 0)) { toast(`Bill must be at least ${rupees(r.min_bill)} for this reward.`); return; }
+  const now = new Date().toISOString();
+  await put('rewards', {...r, status: 'redeemed', bill, redeemed_at: now, redeemed_by: role, history: [...(r.history || []), {at: now, by: role, text: 'Redeemed on bill ' + rupees(bill)}]});
+  toast('Reward redeemed.');
+}
+async function cancelReward(id, reason) {
+  const r = get('rewards', id); if (!r || !['selected','pending'].includes(r.status)) return;
+  if (!reason.trim()) { toast('Please give a reason.'); return; }
+  const now = new Date().toISOString();
+  await put('rewards', {...r, status: 'cancelled', cancel_reason: reason.trim(), history: [...(r.history || []), {at: now, by: role, text: 'Cancelled: ' + reason.trim()}]});
+  toast('Reward cancelled.');
+}
+
+function customersTab() {
+  const sel = staffSel.customer && get('customers', staffSel.customer);
+  if (sel) {
+    const vs = visitsOf(sel.id), comps = all('complaints').filter(c => c.customer_id === sel.id);
+    return `<button class="ghost" data-act="custBack">← All customers</button><div class="cols"><section class="card"><h2>${esc(sel.name)}</h2>
+      <p class="meta">${esc(sel.mobile)} · customer since ${esc(fmtDate(sel.created_at))}</p>
+      <p>Family size: ${esc(sel.family_count)} · Confirmed visits: ${esc(sel.visit_count || 0)}${sel.last_visit ? ' · Last visit ' + esc(fmtDate(sel.last_visit)) : ''}</p>
+      <p>${sel.birthday ? 'Birthday: ' + esc(dayMonth(sel.birthday)) + '<br>' : ''}${sel.anniversary ? 'Anniversary: ' + esc(dayMonth(sel.anniversary)) : ''}</p>
+      <p>${sel.pref?.dining ? 'Dining: ' + esc(lab(DINING, sel.pref.dining)) + '<br>' : ''}${sel.pref?.seating ? 'Seating: ' + esc(lab(SEATING, sel.pref.seating)) + '<br>' : ''}${(sel.pref?.foods || []).length ? 'Likes: ' + esc(sel.pref.foods.map(f => lab(FOODS, f)).join(', ')) : ''}</p>
+      ${(sel.family || []).length ? `<h3>Family</h3>${sel.family.map(m => `<p>${esc(m.name)} <span class="meta">${esc(lab(RELATIONS, m.rel) || '')}${m.bday ? ' · birthday ' + esc(dayMonth(m.bday)) : ''}</span></p>`).join('')}` : ''}
+      </section><section><h3>Visit history</h3><div class="list">${vs.map(v => { const r = rewardOf(v), f = get('feedback', v.id); return `<div class="item"><div class="row"><b>${esc(fmtDate(v.date))}</b><span class="sp"></span><span class="tag ${v.status === 'confirmed' ? 'ok' : v.status === 'cancelled' ? 'bad' : ''}">${esc(v.status)}</span></div><span class="meta">${esc(v.party_size)} guests${r ? ' · ' + esc(r.offer_title) + ' (' + esc(RSTAT[r.status]) + ')' : ''}${f ? ' · rated ' + esc(f.overall) + '★' : ''}</span></div>`; }).join('') || '<p class="empty">No visits.</p>'}</div>
+      ${comps.length ? `<h3 style="margin-top:18px">Complaints</h3><div class="list">${comps.map(complaintItem).join('')}</div>` : ''}</section></div>`;
+  }
+  const q = staffSel.q.trim().toLowerCase();
+  const cs = all('customers').filter(c => !q || c.name.toLowerCase().includes(q) || c.mobile.includes(q)).sort((a, b) => (b.last_visit || b.created_at || '').localeCompare(a.last_visit || a.created_at || ''));
+  return `<h2>Customers</h2><div class="f"><label for="cq">Search by name or mobile</label><input id="cq" data-q value="${esc(staffSel.q)}" type="search"></div>
+  <div class="list" id="custList">${custRows(cs)}</div>`;
+}
+const custRows = cs => cs.map(c => `<div class="item"><div class="row"><div><b>${esc(c.name)}</b><div class="meta">${esc(c.mobile)} · ${esc(c.visit_count || 0)} visit${c.visit_count === 1 ? '' : 's'}${c.last_visit ? ' · last ' + esc(fmtDate(c.last_visit)) : ''}</div></div><span class="sp"></span><button class="sec" data-act="custOpen" data-id="${esc(c.id)}">Open</button></div></div>`).join('') || '<p class="empty">No customers yet. Check in from the Customer tab to add one.</p>';
+
+function feedbackTab() {
+  const fs = all('feedback').sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+  const rated = fs.filter(f => f.overall);
+  const bars = ASPECTS.map(([k, l]) => { const v = fs.map(f => f.ratings?.[k]).filter(Boolean); return [l, avg(v), v.length]; });
+  const areaCount = AREAS.map(([k, l]) => [l, fs.filter(f => (f.areas || []).includes(k)).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+  return `<h2>Feedback</h2><div class="stats"><div class="stat"><b>${rated.length ? avg(rated.map(f => f.overall)).toFixed(1) + '★' : '–'}</b><span>Average overall rating</span></div><div class="stat"><b>${fs.length}</b><span>Responses</span></div></div>
+  <div class="cols"><section class="card"><h3>Average by area</h3>${bars.map(([l, a, n]) => `<div class="bar"><span>${esc(l)}</span><s><i style="width:${(a / 5 * 100).toFixed(0)}%"></i></s><span>${n ? a.toFixed(1) : '–'}</span></div>`).join('')}
+    ${areaCount.length ? `<h3 style="margin-top:16px">Most asked to improve</h3>${areaCount.map(([l, n]) => `<div class="bar"><span>${esc(l)}</span><s><i style="width:${(n / fs.length * 100).toFixed(0)}%;background:var(--danger)"></i></s><span>${n}</span></div>`).join('')}` : ''}</section>
+  <section><h3>Latest responses</h3><div class="list">${fs.slice(0, 40).map(f => `<div class="item"><div class="row"><b>${esc(custName(f.customer_id))}</b>${f.first_visit ? '<span class="tag gold">First visit</span>' : ''}<span class="sp"></span><span class="tag">${esc(f.overall || '–')}★</span></div>
+    <div class="meta">${esc(fmtTime(f.created_at))}${(f.areas || []).length ? ' · Improve: ' + esc(f.areas.map(a => lab(AREAS, a)).join(', ')) : ''}</div>${f.comment ? `<p style="margin:6px 0 0">“${esc(f.comment)}”</p>` : ''}</div>`).join('') || '<p class="empty">No feedback yet.</p>'}</div></section></div>`;
+}
+
+function complaintItem(c) {
+  const days = Math.floor((Date.now() - Date.parse(c.created_at)) / 864e5);
+  return `<div class="item"><div class="row"><b>${esc(lab(CATS, c.category))}</b><span class="meta">${esc(c.ref)}</span><span class="sp"></span><span class="tag ${c.status === 'open' ? 'bad' : c.status === 'resolved' || c.status === 'closed' ? 'ok' : 'gold'}">${esc(lab(CSTAT, c.status))}</span></div>
+    <div class="meta">${esc(custName(c.customer_id))} · ${days === 0 ? 'today' : days + ' day' + (days > 1 ? 's' : '') + ' ago'}${c.assigned_to ? ' · ' + esc(c.assigned_to) : ''}</div>
+    <p style="margin:6px 0">${esc(c.details.length > 140 ? c.details.slice(0, 140) + '…' : c.details)}</p><button class="sec" data-act="compOpen" data-id="${esc(c.id)}">Open</button></div>`;
+}
+function complaintsTab() {
+  const c = staffSel.complaint && get('complaints', staffSel.complaint);
+  if (c) {
+    const cust = get('customers', c.customer_id);
+    return `<button class="ghost" data-act="compBack">← All complaints</button><div class="cols"><section class="card"><div class="row"><h2>${esc(lab(CATS, c.category))}</h2><span class="sp"></span><span class="tag">${esc(lab(CSTAT, c.status))}</span></div>
+      <p class="meta">${esc(c.ref)} · raised ${esc(fmtTime(c.created_at))} · ${esc(cust?.name || '')} ${esc(cust?.mobile || '')}</p><p>${esc(c.details)}</p>
+      ${(c.followups || []).length ? `<h3>Customer follow-ups</h3>${c.followups.map(f => `<p><span class="tag ${f.response === 'improved' ? 'ok' : f.response === 'not_improved' ? 'bad' : 'gold'}">${esc(lab(FOLLOW, f.response))}</span> <span class="meta">${esc(fmtTime(f.at))}</span>${f.comment ? '<br>“' + esc(f.comment) + '”' : ''}</p>`).join('')}` : ''}
+      ${can('history.view') ? `<details><summary>Change history (Owner only)</summary>${(c.history || []).map(h => `<p class="meta">${esc(fmtTime(h.at))} · ${esc(h.by)} · ${esc(h.text)}</p>`).join('')}</details>` : ''}
+    </section><section class="card"><h3>Update</h3><form data-form="compUpdate" data-id="${esc(c.id)}">
+      <div class="f"><label for="cs">Status</label><select id="cs" name="status">${opts(CSTAT, c.status)}</select></div>
+      <div class="f"><label for="ca">Assigned to</label><input id="ca" name="assigned" value="${esc(c.assigned_to)}" maxlength="80" placeholder="Staff name"></div>
+      <div class="f"><label for="cn">Internal notes</label><textarea id="cn" name="notes" maxlength="2000">${esc(c.notes)}</textarea><div class="hint">Never shown to the customer.</div></div>
+      <div class="f"><label for="crs">Resolution</label><textarea id="crs" name="resolution" maxlength="2000">${esc(c.resolution)}</textarea><div class="hint">Required when resolved or closed.</div></div>
+      <button>Save</button></form></section></div>`;
+  }
+  const f = staffSel.cstatus;
+  const cs = all('complaints').filter(c => f === 'all' || (f === 'active' ? ['open','in_progress'].includes(c.status) : c.status === f)).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+  return `<h2>Complaints</h2><div class="chips" style="margin-bottom:14px">${[['active','Open and in progress'],...CSTAT.slice(2),['all','All']].map(([v, l]) => `<button class="${v === f ? '' : 'sec'}" data-act="cFilter" data-v="${v}">${esc(l)}</button>`).join('')}</div>
+  <div class="list">${cs.map(complaintItem).join('') || '<p class="empty">No complaints here.</p>'}</div>`;
+}
+async function updateComplaint(id, fd) {
+  const c = get('complaints', id); if (!c) return;
+  const status = fd.get('status'), assigned = String(fd.get('assigned') || '').trim(), notes = String(fd.get('notes') || '').trim(), resolution = String(fd.get('resolution') || '').trim();
+  if (['resolved','closed'].includes(status) && !resolution) { toast('Please write the resolution before resolving or closing.'); return; }
+  const now = new Date().toISOString(), changes = [];
+  if (status !== c.status) changes.push('Status: ' + lab(CSTAT, c.status) + ' → ' + lab(CSTAT, status));
+  if (assigned !== (c.assigned_to || '')) changes.push('Assigned to ' + (assigned || 'nobody'));
+  if (notes !== (c.notes || '')) changes.push('Notes updated');
+  if (resolution !== (c.resolution || '')) changes.push('Resolution updated');
+  if (!changes.length) { toast('Nothing changed.'); return; }
+  const n = {...c, status, assigned_to: assigned, notes, resolution, updated_at: now, history: [...(c.history || []), {at: now, by: role, text: changes.join('; ')}]};
+  if (status === 'resolved' && c.status !== 'resolved') n.resolved_at = now;
+  if (status === 'closed' && c.status !== 'closed') n.closed_at = now;
+  if (['open','in_progress'].includes(status)) { n.resolved_at = ''; n.closed_at = ''; }
+  await put('complaints', n); toast('Complaint updated.');
+}
+
+function calendarTab() {
+  const occ = upcoming(30);
+  return `<h2>Birthdays and anniversaries</h2><p class="hint">Next 30 days, including family members. A good time to invite them for the decoration reward.</p><div class="list">${occ.map(occItem).join('') || '<p class="empty">Nothing in the next 30 days.</p>'}</div>`;
+}
+
+function offersTab() {
+  const os = all('offers').sort((a, b) => (a.order || 0) - (b.order || 0)), owner = can('offers.manage');
+  const used = id => all('rewards').some(r => r.offer_id === id);
+  const form = (o = {}) => `<form data-form="offer" data-id="${esc(o.id || '')}"><div class="grid2">
+    <div class="f"><label>Title</label><input name="title" value="${esc(o.title)}" required maxlength="100"></div>
+    <div class="f"><label>Display order</label><input name="order" type="number" min="0" value="${esc(o.order ?? os.length + 1)}"></div></div>
+    <div class="f"><label>Description</label><input name="description" value="${esc(o.description)}" maxlength="300"></div>
+    <div class="f"><label>Terms and conditions</label><textarea name="terms" maxlength="2000">${esc(o.terms)}</textarea></div>
+    <div class="grid2"><div class="f"><label>Minimum bill (₹)</label><input name="min_bill" type="number" min="0" step="0.01" value="${esc(o.min_bill ?? 0)}"></div>
+    <div class="f"><label>Redeem within (days)</label><input name="redeem_days" type="number" min="1" max="365" value="${esc(o.redeem_days ?? 1)}"></div>
+    <div class="f"><label>Starts <span class="hint">(optional)</span></label><input name="start_date" type="date" value="${esc(o.start_date)}"></div>
+    <div class="f"><label>Ends <span class="hint">(optional)</span></label><input name="end_date" type="date" value="${esc(o.end_date)}"></div></div>
+    <div class="chips f"><label class="chk"><input type="checkbox" name="requires_occasion"${o.requires_occasion ? ' checked' : ''}>Birthday / anniversary only</label>
+    <label class="chk">within <input name="window_days" type="number" min="0" max="30" value="${esc(o.window_days ?? 3)}" style="width:5em;min-height:36px;padding:4px 8px"> days</label>
+    <label class="chk"><input type="checkbox" name="active"${o.active !== false ? ' checked' : ''}>Active</label></div>
+    <button>${o.id ? 'Save offer' : 'Add offer'}</button></form>`;
+  return `<h2>Offers</h2>${owner ? '' : '<p class="demo">Only the Owner can add or change offers.</p>'}
+  <div class="list">${os.map(o => `<div class="item"><div class="row"><h3>${esc(o.title)}</h3><span class="sp"></span><span class="tag ${o.active ? 'ok' : 'bad'}">${o.active ? 'Active' : 'Disabled'}</span></div>
+    <div class="meta">${o.requires_occasion ? `Birthday or anniversary ±${esc(o.window_days)} days · ` : ''}${o.min_bill > 0 ? 'Min bill ' + rupees(o.min_bill) + ' · ' : ''}Redeem within ${esc(o.redeem_days)} day${o.redeem_days > 1 ? 's' : ''}${o.start_date || o.end_date ? ` · ${esc(fmtDate(o.start_date) || '…')} to ${esc(fmtDate(o.end_date) || '…')}` : ''}</div>
+    <p style="margin:6px 0">${esc(o.description)}</p>
+    ${owner ? `<div class="row"><button class="sec" data-act="offerToggle" data-id="${esc(o.id)}">${o.active ? 'Disable' : 'Enable'}</button>${used(o.id) ? '' : `<button class="warn" data-act="offerDel" data-id="${esc(o.id)}">Delete</button>`}</div><details><summary>Edit</summary>${form(o)}</details>` : ''}</div>`).join('') || '<p class="empty">No offers yet.</p>'}</div>
+  ${owner ? `<details class="card" style="margin-top:16px"><summary>Add a new offer</summary>${form()}</details>` : ''}`;
+}
+async function saveOffer(id, fd) {
+  if (!can('offers.manage')) { toast('Only the Owner can change offers.'); return; }
+  const title = String(fd.get('title') || '').trim(); if (title.length < 2) { toast('Enter a title.'); return; }
+  const start = fd.get('start_date') || '', end = fd.get('end_date') || '';
+  if (start && end && end < start) { toast('End date must be after the start date.'); return; }
+  const old = id ? get('offers', id) : null;
+  const o = {...(old || {}), id: id || uid(), code: old?.code || title.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 30), title, description: String(fd.get('description') || '').trim(), terms: String(fd.get('terms') || '').trim(),
+    min_bill: Math.max(0, Math.round(Number(fd.get('min_bill') || 0) * 100) / 100), redeem_days: Math.min(365, Math.max(1, parseInt(fd.get('redeem_days'), 10) || 1)),
+    requires_occasion: fd.get('requires_occasion') === 'on', window_days: Math.min(30, Math.max(0, parseInt(fd.get('window_days'), 10) || 0)), active: fd.get('active') === 'on', start_date: start, end_date: end, order: parseInt(fd.get('order'), 10) || 0};
+  await put('offers', o); toast(id ? 'Offer saved.' : 'Offer added.');
+}
+
+/* ---------- Router and events ---------- */
+const route = () => (location.hash || '#customer').slice(1);
+let dirty = false;
+function render() {
+  const r = route();
+  $('#nc').toggleAttribute('aria-current', r === 'customer'); $('#nf').toggleAttribute('aria-current', r === 'feedback'); $('#ns').toggleAttribute('aria-current', r.startsWith('staff'));
+  if (mode === 'loading' && !r.startsWith('staff') && C.step !== 'welcome') { /* keep going: data arrives soon */ }
+  $('#app').innerHTML = r.startsWith('staff') ? staffView(r) : r === 'feedback' ? fbView() : custView();
+  dirty = false;
+}
+function scheduleRender() {
+  const r = route(), a = document.activeElement;
+  const typing = a && $('#app').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
+  const formOpen = [...document.querySelectorAll('#app details[open] form')].length > 0;
+  if (r.startsWith('staff') && !typing && !formOpen) render();
+  else if (r === 'feedback' && fbState().state !== 'ready') render();
+  else if (r === 'customer' && C.step === 'welcome') render();
+  else dirty = true;
+}
+function focusFirst() { const e = document.querySelector('#app .err'); const t = e ? e.parentElement.querySelector('input,select,textarea') : document.querySelector('#app input:not([type=radio]):not([type=checkbox]),#app select'); if (t) t.focus(); }
+
+document.addEventListener('focusout', () => setTimeout(() => { if (dirty && route().startsWith('staff')) scheduleRender(); }, 50));
+addEventListener('hashchange', () => { staffSel.customer = ''; staffSel.complaint = ''; if (route() === 'staff-rewards' && role) expireRewards(); render(); window.scrollTo(0, 0); });
+
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.k) { pathSet(C, t.dataset.k, t.type === 'checkbox' ? t.checked : t.value); }
+  else if (t.dataset.multi) { const arr = pathGet(C, t.dataset.multi); const i = arr.indexOf(t.value); if (t.checked && i < 0) arr.push(t.value); if (!t.checked && i >= 0) arr.splice(i, 1); }
+  else if (t.dataset.fu) { FB.fu[t.dataset.fu] = {...(FB.fu[t.dataset.fu] || {}), r: t.value}; }
+  else if (t.dataset.fuc) { FB.fu[t.dataset.fuc] = {...(FB.fu[t.dataset.fuc] || {}), c: t.value}; }
+  else if ('area' in t.dataset) { const i = FB.areas.indexOf(t.value); if (t.checked && i < 0) FB.areas.push(t.value); if (!t.checked && i >= 0) FB.areas.splice(i, 1); }
+  else if ('fbc' in t.dataset) FB.comment = t.value;
+  else if (t.dataset.cc) FB.complaints[+t.dataset.cc][t.dataset.field] = t.value;
+  else if ('q' in t.dataset) { staffSel.q = t.value; const q = t.value.trim().toLowerCase(); const list = $('#custList'); if (list) list.innerHTML = custRows(all('customers').filter(c => !q || c.name.toLowerCase().includes(q) || c.mobile.includes(q))); }
+});
+document.addEventListener('change', e => { if (e.target.type === 'radio' || e.target.type === 'checkbox' || e.target.tagName === 'SELECT') e.target.dispatchEvent(new Event('input', {bubbles: true})); });
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act, id = b.dataset.id;
+  if (['start','home','go','mobileNext','toReward','detailsNext','famAdd','famDel','familyNext','submit'].includes(act)) { e.preventDefault(); custAct(act, b); return; }
+  if (act === 'star') { const k = b.dataset.key, v = +b.dataset.v; if (k === 'overall') FB.overall = FB.overall === v ? 0 : v; else { const kk = k.slice(2); if (FB.r[kk] === v) delete FB.r[kk]; else FB.r[kk] = v; } const y = scrollY; render(); scrollTo(0, y); return; }
+  if (act === 'cAdd') { FB.complaints.push({category: '', details: ''}); render(); return; }
+  if (act === 'cDel') { FB.complaints.splice(+b.dataset.i, 1); render(); return; }
+  if (act === 'fbSubmit') { fbSubmit(); return; }
+  if (act === 'fbRefresh') { render(); return; }
+  if (!role && act !== 'logout') return;
+  try {
+    b.disabled = true;
+    if (act === 'logout') { role = ''; try { sessionStorage.removeItem('pankh-role'); } catch {} }
+    else if (act === 'vConfirm') await confirmVisit(id);
+    else if (act === 'custOpen') { staffSel.customer = id; window.scrollTo(0, 0); }
+    else if (act === 'custBack') staffSel.customer = '';
+    else if (act === 'compOpen') { staffSel.complaint = id; if (!route().includes('complaints')) { location.hash = '#staff-complaints'; staffSel.complaint = id; setTimeout(() => { staffSel.complaint = id; render(); }, 0); } window.scrollTo(0, 0); }
+    else if (act === 'compBack') staffSel.complaint = '';
+    else if (act === 'cFilter') staffSel.cstatus = b.dataset.v;
+    else if (act === 'offerToggle') { const o = get('offers', id); if (o && can('offers.manage')) { await put('offers', {...o, active: !o.active}); toast(o.active ? 'Offer disabled.' : 'Offer enabled.'); } }
+    else if (act === 'offerDel') { if (can('offers.manage') && !all('rewards').some(r => r.offer_id === id)) { await remove('offers', id); toast('Offer deleted.'); } }
+  } catch {}
+  render();
+});
+
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('form[data-form]'); if (!f) return;
+  e.preventDefault();
+  const fd = new FormData(f), id = f.dataset.id, kind = f.dataset.form;
+  if (kind === 'login') {
+    const r = fd.get('role');
+    if (DEMO_PINS[r] && fd.get('pin') === DEMO_PINS[r]) { role = r; try { sessionStorage.setItem('pankh-role', r); } catch {} if (route() === 'staff-rewards') expireRewards(); render(); }
+    else toast('Wrong PIN for this role.');
+    return;
+  }
+  if (!role) return;
+  const btn = f.querySelector('button'); if (btn) btn.disabled = true;
+  try {
+    if (kind === 'vCancel') await cancelVisit(id, String(fd.get('reason') || ''));
+    else if (kind === 'vReward') await changeReward(id, fd.get('offer') || '', String(fd.get('reason') || ''));
+    else if (kind === 'redeem') await redeem(id, String(fd.get('bill') || ''));
+    else if (kind === 'rCancel') await cancelReward(id, String(fd.get('reason') || ''));
+    else if (kind === 'compUpdate') await updateComplaint(id, fd);
+    else if (kind === 'offer') await saveOffer(id, fd);
+  } catch {}
+  render();
+});
+
+/* ---------- Start ---------- */
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({C, FB}));
+const start = d => { if (d && d.C && d.C.step) C = d.C; if (d && d.FB) FB = d.FB; render(); boot(); };
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+}
+</script>
+</body>
+</html>
